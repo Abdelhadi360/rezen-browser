@@ -1,228 +1,183 @@
+import { SquircleView } from '@pankajtime12/react-native-squircle-view';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import MaskedView from '@react-native-masked-view/masked-view';
+import { useFonts } from 'expo-font';
+import { Image } from 'expo-image';
 import { Button } from 'heroui-native';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, {
-    Easing,
-    useAnimatedStyle,
-    useFrameCallback,
-    useSharedValue,
-    withDelay,
-    withTiming,
-} from 'react-native-reanimated';
+import { Platform, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import rezenIcon from '../../../assets/app-icons/rezen-default.png';
+import vollkornFont from '../../../assets/fonts/Vollkorn-Regular.ttf';
+import grassBackground from '../../../assets/images/grass-background.png';
+import rezenMask from '../../../assets/images/rezen-no-bg.png';
 
-import { MeshGradientView } from '../../../modules/mesh-gradient/src';
 import { ONBOARDING_COMPLETED_KEY } from '@/constants/onboarding';
+import { FeatureOnboarding } from './feature-onboarding';
 
-const INTRO_COLORS = [
-  '#FFF7E9', '#FFF4E8', '#FFF7E9',
-  '#4169FF', '#FF4778', '#FF597C',
-  '#315FF5', '#FF806D', '#FFF7E9',
-];
-const DEFAULT_COLORS = [
-  '#FFF7E9', '#FFF6EA', '#FFF7E9',
-  '#315FF5', '#FB4778', '#FF617D',
-  '#315FF5', '#FF806D', '#FFF7E9',
-];
-const DEFAULT_POINTS = [
-  [0.02, 0.02], [0.7, 0.02], [0.98, 0.02],
-  [0.02, 0.5], [0.5, 0.5], [0.98, 0.5],
-  [0.02, 0.98], [0.5, 0.98], [0.98, 0.98],
-];
-const POINT_MOTION = [
-  [0.012, 0.012], [0.018, 0.012], [0.012, 0.012],
-  [0.012, 0.018], [0.035, 0.035], [0.012, 0.018],
-  [0.012, 0.012], [0.018, 0.012], [0.012, 0.012],
-];
-const TRANSITION_DELAY_MS = 350;
-const TRANSITION_DURATION_MS = 8200;
-const START_REVEAL_DELAY_MS = 9600;
-const MOTION_DECAY_MS = 6000;
-const MOTION_INITIAL_SPEED = 7;
-const MOTION_CRUISE_SPEED = 1.15;
-const MOTION_PERIOD_MS = 12000;
+const CompatibleMaskedView = MaskedView as unknown as ComponentType<{
+  children: ReactNode;
+  maskElement: ReactElement;
+  style?: StyleProp<ViewStyle>;
+  androidRenderingMode?: 'software' | 'hardware';
+}>;
 
 export function OnboardingScreen({ onFinish }: { onFinish: () => void }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const [showStart, setShowStart] = useState(false);
-  const [meshColors, setMeshColors] = useState<string[]>(INTRO_COLORS);
-  const [meshPoints, setMeshPoints] = useState<number[][]>(DEFAULT_POINTS);
-  const introProgress = useSharedValue(0);
-  const meshPhase = useSharedValue(0);
-  const elapsedMotion = useSharedValue(0);
-  const startProgress = useSharedValue(0);
-
-  useFrameCallback((frame) => {
-    if (frame.timeSincePreviousFrame !== null) {
-      elapsedMotion.value += frame.timeSincePreviousFrame;
-      const speed = MOTION_CRUISE_SPEED
-        + (MOTION_INITIAL_SPEED - MOTION_CRUISE_SPEED) * Math.exp(-elapsedMotion.value / MOTION_DECAY_MS);
-      meshPhase.value += (frame.timeSincePreviousFrame / MOTION_PERIOD_MS) * Math.PI * 2 * speed;
-    }
+  const [showFeatures, setShowFeatures] = useState(false);
+  const [fontsLoaded] = useFonts({
+    'Vollkorn': vollkornFont,
   });
-
-  useEffect(() => {
-    introProgress.value = withDelay(
-      TRANSITION_DELAY_MS,
-      withTiming(1, { duration: TRANSITION_DURATION_MS, easing: Easing.out(Easing.cubic) }),
-    );
-
-    let frameId = 0;
-    const startedAt = Date.now();
-    const animateMesh = () => {
-      const elapsed = Date.now() - startedAt;
-      const progress = clamp01((elapsed - TRANSITION_DELAY_MS) / TRANSITION_DURATION_MS);
-      const transition = easeOutCubic(progress);
-      const accumulatedMotion = MOTION_CRUISE_SPEED * elapsed
-        + (MOTION_INITIAL_SPEED - MOTION_CRUISE_SPEED) * MOTION_DECAY_MS
-          * (1 - Math.exp(-elapsed / MOTION_DECAY_MS));
-      const phase = (accumulatedMotion / MOTION_PERIOD_MS) * Math.PI * 2;
-      setMeshPoints(DEFAULT_POINTS.map((point, index) => animateMeshPoint(point, POINT_MOTION[index], index, phase)));
-      const baseColors = INTRO_COLORS.map((color, index) => blendColor(color, DEFAULT_COLORS[index], transition));
-      setMeshColors(shiftMeshColors(baseColors, phase));
-
-      frameId = requestAnimationFrame(animateMesh);
-    };
-
-    frameId = requestAnimationFrame(animateMesh);
-    const startTimer = setTimeout(() => setShowStart(true), START_REVEAL_DELAY_MS);
-    return () => {
-      cancelAnimationFrame(frameId);
-      clearTimeout(startTimer);
-    };
-  }, [introProgress]);
-
-  useEffect(() => {
-    if (showStart) startProgress.value = withTiming(1, { duration: 700 });
-  }, [showStart, startProgress]);
-
-  const meshStyle = useAnimatedStyle(() => {
-    const phase = meshPhase.value;
-    const zoomProgress = introProgress.value;
-
-    return {
-      transform: [
-        { translateX: Math.sin(phase) * width * (0.04 + (1 - zoomProgress) * 0.055) },
-        { translateY: Math.cos(phase * 0.8) * height * (0.035 + (1 - zoomProgress) * 0.05) },
-        { rotate: `${Math.sin(phase * 0.52) * (1.2 + (1 - zoomProgress) * 2.8)}deg` },
-        { scale: 1.16 + (1 - zoomProgress) * 0.35 + Math.sin(phase * 0.7) * 0.02 },
-      ],
-    };
-  }, [height, width]);
-
-  const startStyle = useAnimatedStyle(() => ({
-    opacity: startProgress.value,
-    transform: [{ translateY: 18 * (1 - startProgress.value) }],
-  }));
 
   async function finishOnboarding() {
     await AsyncStorage.setItem(ONBOARDING_COMPLETED_KEY, 'true').catch(() => undefined);
     onFinish();
   }
 
+  const isCompact = height < 700;
+
+  const introProgress = useSharedValue(0);
+
+  useEffect(() => {
+    const revealTimer = setTimeout(() => {
+      introProgress.value = withTiming(1, {
+        duration: 1250,
+        easing: Easing.bezier(0.2, 0.72, 0.25, 1),
+      });
+    }, 550);
+
+    return () => clearTimeout(revealTimer);
+  }, [introProgress]);
+
+  const introSize = Math.min(width * 0.52, 220);
+  const introMaskStyle = useAnimatedStyle(() => {
+    const targetScale = Math.max(width, height) * 2.15 / introSize;
+    return {
+      transform: [
+        { translateY: interpolate(introProgress.value, [0, 1], [0, 56], Extrapolation.CLAMP) },
+        { scale: interpolate(introProgress.value, [0, 1], [1, targetScale], Extrapolation.CLAMP) },
+      ],
+    };
+  }, [introSize, width, height]);
+
+  const onboardingScreen = (
+    <View style={styles.onboardingScreen}>
+      <Image
+        source={grassBackground}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        accessibilityIgnoresInvertColors
+      />
+
+      <View style={[styles.topContent, { paddingTop: insets.top + (isCompact ? 24 : 52) }]}>
+        <CompatibleMaskedView
+          style={[styles.appIcon, { width: width * 0.43, height: width * 0.43 }]}
+          androidRenderingMode={Platform.OS === 'android' ? 'software' : undefined}
+          maskElement={
+            <SquircleView
+              style={StyleSheet.absoluteFill}
+              squircleParams={{ cornerRadius: 32, cornerSmoothing: 1, fillColor: '#FFFFFF' }}
+            />
+          }>
+          <Image source={rezenIcon} style={StyleSheet.absoluteFill} contentFit="cover" />
+        </CompatibleMaskedView>
+        <Text
+          style={[
+            styles.brand,
+            fontsLoaded ? styles.vollkorn : undefined,
+            { marginTop: isCompact ? 8 : 12 },
+          ]}>
+          Rezen
+        </Text>
+      </View>
+
+      <View style={[styles.message, { bottom: insets.bottom + (isCompact ? 96 : 112) }]}>
+        <Text style={[styles.welcome, fontsLoaded ? styles.vollkorn : undefined]}>
+          Welcome to a playful{`\n`}internet
+        </Text>
+      </View>
+
+      <View style={[styles.startButtonWrap, { bottom: insets.bottom + 24 }]}>
+        <Button
+          variant="primary"
+          size="lg"
+          feedbackVariant="scale"
+          accessibilityLabel="Start browsing"
+          onPress={() => setShowFeatures(true)}
+          style={styles.startButton}>
+          <Button.Label style={styles.startLabel}>Start</Button.Label>
+        </Button>
+      </View>
+    </View>
+  );
+
+  if (showFeatures) {
+    return (
+      <FeatureOnboarding
+        onBack={() => setShowFeatures(false)}
+        onFinish={() => { void finishOnboarding(); }}
+      />
+    );
+  }
+
   return (
     <View style={[styles.root, { width, height }]}>
-      <Animated.View style={[styles.meshReveal, { width, height, left: 0, top: 0 }, meshStyle]}>
-        <MeshGradientView
-          style={StyleSheet.absoluteFill}
-          columns={3}
-          rows={3}
-          colors={meshColors}
-          points={meshPoints}
-          smoothsColors
-        />
-      </Animated.View>
-
-      {showStart ? (
-        <Animated.View style={[styles.startButtonWrap, { bottom: insets.bottom + 36 }, startStyle]}>
-          <Button
-            variant="primary"
-            size="lg"
-            feedbackVariant="scale"
-            accessibilityLabel="Start browsing"
-            onPress={() => { void finishOnboarding(); }}
-            style={styles.startButton}>
-            <Button.Label style={styles.startLabel}>Start</Button.Label>
-          </Button>
-        </Animated.View>
-      ) : null}
+      <CompatibleMaskedView
+        style={StyleSheet.absoluteFill}
+        androidRenderingMode={Platform.OS === 'android' ? 'hardware' : undefined}
+        maskElement={
+          <View style={[StyleSheet.absoluteFill, styles.maskCanvas]}>
+            <Animated.View
+              renderToHardwareTextureAndroid
+              style={[styles.maskShape, { width: introSize, height: introSize }, introMaskStyle]}>
+              <Image source={rezenMask} style={StyleSheet.absoluteFill} contentFit="contain" />
+            </Animated.View>
+          </View>
+        }>
+        {onboardingScreen}
+      </CompatibleMaskedView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, overflow: 'hidden', backgroundColor: '#FFF7E9' },
-  meshReveal: { position: 'absolute', overflow: 'hidden', backgroundColor: '#FFF7E9' },
-  startButtonWrap: { position: 'absolute', left: 0, right: 0, paddingHorizontal: 28 },
+  root: { flex: 1, overflow: 'hidden', backgroundColor: '#FEF8E6' },
+  onboardingScreen: { flex: 1, overflow: 'hidden', backgroundColor: '#66BDF4' },
+  maskCanvas: { alignItems: 'center', justifyContent: 'center' },
+  maskShape: { overflow: 'hidden' },
+  topContent: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  appIcon: { maxWidth: 120, maxHeight: 120, borderRadius: 32 },
+  brand: {
+    color: '#FFFFFF',
+    fontSize: 42,
+    lineHeight: 72,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  vollkorn: { fontFamily: 'Vollkorn' },
+  message: { position: 'absolute', left: 32, right: 32, alignItems: 'center' },
+  welcome: {
+    color: '#303030',
+    fontSize: 52,
+    lineHeight: 64,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  startButtonWrap: { position: 'absolute', left: 28, right: 28 },
   startButton: {
     width: '100%',
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 16,
-    borderWidth: 0,
-    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
+    borderWidth: 3,
+    borderColor: '#FEFEFC',
+    backgroundColor: '#fef8e6',
     shadowOpacity: 0,
     elevation: 0,
   },
-  startLabel: { color: '#343BFF', fontSize: 17, fontWeight: '700' },
+  startLabel: { color: '#1f1f1f', fontSize: 17, fontWeight: '700' },
 });
-
-function clamp01(value: number) {
-  return Math.max(0, Math.min(1, value));
-}
-
-function easeOutCubic(value: number) {
-  return 1 - (1 - value) ** 3;
-}
-
-function blendColor(from: string, to: string, progress: number) {
-  const fromChannels = [1, 3, 5].map((index) => Number.parseInt(from.slice(index, index + 2), 16));
-  const toChannels = [1, 3, 5].map((index) => Number.parseInt(to.slice(index, index + 2), 16));
-  const channels = fromChannels.map((channel, index) => Math.round(channel + (toChannels[index] - channel) * progress));
-  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function animateMeshPoint(point: number[], motion: number[], index: number, phase: number) {
-  const [xMotion, yMotion] = motion;
-  const x = point[0] + Math.sin(phase + index * 1.73) * xMotion;
-  const y = point[1] + Math.cos(phase * 0.83 + index * 2.11) * yMotion;
-  return [clamp(x, 0.005, 0.995), clamp(y, 0.005, 0.995)];
-}
-
-function shiftMeshColors(colors: string[], phase: number) {
-  const offsetX = Math.sin(phase) * 0.38;
-  const offsetY = Math.cos(phase * 0.73 + 1.4) * 0.32;
-
-  return colors.map((_, index) => {
-    const column = index % 3;
-    const row = Math.floor(index / 3);
-    const x = smoothReflect(column / 2 + offsetX);
-    const y = smoothReflect(row / 2 + offsetY);
-    return sampleMeshColor(colors, x, y);
-  });
-}
-
-function smoothReflect(value: number) {
-  const wrapped = ((value % 2) + 2) % 2;
-  const reflected = wrapped <= 1 ? wrapped : 2 - wrapped;
-  return reflected * reflected * (3 - 2 * reflected);
-}
-
-function sampleMeshColor(colors: string[], x: number, y: number) {
-  const gridX = x * 2;
-  const gridY = y * 2;
-  const column = Math.min(Math.floor(gridX), 1);
-  const row = Math.min(Math.floor(gridY), 1);
-  const localX = gridX - column;
-  const localY = gridY - row;
-  const top = blendColor(colors[row * 3 + column], colors[row * 3 + column + 1], localX);
-  const bottom = blendColor(colors[(row + 1) * 3 + column], colors[(row + 1) * 3 + column + 1], localX);
-  return blendColor(top, bottom, localY);
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
-}

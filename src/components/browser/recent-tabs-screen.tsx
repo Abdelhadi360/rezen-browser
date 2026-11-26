@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Button } from 'heroui-native';
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -17,7 +17,6 @@ type RecentTabsScreenProps = {
   transitioning: boolean;
   topInset: number;
   bottomInset: number;
-  onScroll: ComponentProps<typeof Animated.ScrollView>['onScroll'];
   onSelect: (tab: BrowserTab) => void;
   onCloseTab: (tabId: string) => void;
   onNewTab: () => void;
@@ -34,7 +33,6 @@ export function RecentTabsScreen({
   transitioning,
   topInset,
   bottomInset,
-  onScroll,
   onSelect,
   onCloseTab,
   onNewTab,
@@ -44,12 +42,14 @@ export function RecentTabsScreen({
   const [centeredIndex, setCenteredIndex] = useState(0);
   const itemWidth = Math.min(cardWidth, screenWidth - 40);
   const sideInset = (screenWidth - itemWidth) / 2;
-  const snapInterval = itemWidth * 0.62;
+  const stackOverlap = itemWidth * 0.72;
+  const stackGap = 10;
+  const snapInterval = itemWidth - stackOverlap + stackGap;
 
   return (
     <View style={styles.root}>
-      <View style={[styles.sheet, { paddingTop: topInset + 8, paddingBottom: bottomInset + 16 }]}>
-        <View style={styles.header}>
+      <View style={styles.sheet}>
+        <View style={[styles.header, { paddingTop: topInset + 8 }]}>
           <View>
             <Text style={styles.title}>Recent tabs</Text>
             <Text style={styles.subtitle}>{tabs.length} {tabs.length === 1 ? 'window' : 'windows'}</Text>
@@ -76,7 +76,7 @@ export function RecentTabsScreen({
             showsHorizontalScrollIndicator={false}
             showsVerticalScrollIndicator={false}
             bounces={false}
-            onScroll={onScroll}
+            onScroll={(event) => setCenteredIndex(Math.round(event.nativeEvent.contentOffset.x / snapInterval))}
             onMomentumScrollEnd={(event) => setCenteredIndex(Math.round(event.nativeEvent.contentOffset.x / snapInterval))}
             scrollEventThrottle={16}
             decelerationRate="fast"
@@ -94,6 +94,8 @@ export function RecentTabsScreen({
                 transitioning={transitioning}
                 width={itemWidth}
                 height={cardHeight}
+                overlap={stackOverlap}
+                gap={stackGap}
                 onSelect={onSelect}
                 onClose={onCloseTab}
               />
@@ -101,22 +103,25 @@ export function RecentTabsScreen({
             <View style={{ width: sideInset }} />
           </Animated.ScrollView>
         )}
-        <View style={styles.footer}>
           <Button
             variant="secondary"
             size="sm"
             accessibilityLabel="Close all tabs"
             isDisabled={tabs.length === 0}
             onPress={onCloseAll}
-            style={styles.footerButton}>
+            style={[styles.closeAllButton, { bottom: bottomInset + 16 }]}>
             <BrowserGlyph name="close" size={16} color="#626970" />
             <Button.Label>Close all</Button.Label>
           </Button>
-          <Button variant="primary" size="sm" accessibilityLabel="New tab" onPress={onNewTab} style={[styles.footerButton, styles.newTabButton]}>
+          <Button
+            variant="primary"
+            size="sm"
+            accessibilityLabel="New tab"
+            onPress={onNewTab}
+            style={[styles.newTabButton, { bottom: bottomInset + 14 }]}>
             <BrowserGlyph name="plus" size={18} color="#FFFFFF" />
             <Button.Label>New tab</Button.Label>
           </Button>
-        </View>
       </View>
     </View>
   );
@@ -130,6 +135,8 @@ function RecentTabCard({
   transitioning,
   width,
   height,
+  overlap,
+  gap,
   onSelect,
   onClose,
 }: {
@@ -140,6 +147,8 @@ function RecentTabCard({
   transitioning: boolean;
   width: number;
   height: number;
+  overlap: number;
+  gap: number;
   onSelect: (tab: BrowserTab) => void;
   onClose: (tabId: string) => void;
 }) {
@@ -175,7 +184,17 @@ function RecentTabCard({
         style={[
           styles.tabWindow,
           animatedStyle,
-          { width, height, zIndex: index === centeredIndex ? count + 1 : count - Math.abs(index - centeredIndex), marginRight: index === count - 1 ? 0 : -width * 0.38, opacity: transitioning ? 0 : undefined },
+          {
+            width,
+            height,
+            zIndex: index === centeredIndex
+              ? count + 1
+              : index > centeredIndex
+                ? count - (index - centeredIndex)
+                : index + 1,
+            marginRight: index === count - 1 ? 0 : -overlap + gap,
+            opacity: transitioning ? 0 : undefined,
+          },
         ]}>
         <Pressable
           accessibilityRole="button"
@@ -216,13 +235,13 @@ function safePageColor(value: string) {
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, zIndex: 10, backgroundColor: 'transparent' },
   sheet: { flex: 1, backgroundColor: 'transparent' },
-  header: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8 },
+  header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 8 },
   title: { color: '#202428', fontSize: 24, fontWeight: '700' },
   subtitle: { marginTop: 3, color: '#777D82', fontSize: 12 },
   actions: { flexDirection: 'row', gap: 6 },
   iconButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F2F3' },
-  stack: { flex: 1 },
-  stackContent: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16 },
+  stack: { ...StyleSheet.absoluteFill, zIndex: 1 },
+  stackContent: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0 },
   tabWindow: { overflow: 'hidden', borderRadius: 24, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E4E6E8', elevation: 4, shadowColor: '#252B31', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 12 },
   tabPreview: { flex: 1, overflow: 'hidden', borderRadius: 23 },
   tabTitle: { position: 'absolute', top: 10, left: 10, right: 10, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.88)' },
@@ -231,7 +250,6 @@ const styles = StyleSheet.create({
   emptyTabsMark: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECEDEF' },
   emptyTabsTitle: { color: '#353A3F', fontSize: 15, fontWeight: '600' },
   emptyTabsButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 5, paddingHorizontal: 16, borderRadius: 21 },
-  footer: { minHeight: 68, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20 },
-  footerButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 22 },
-  newTabButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 24 },
+  closeAllButton: { position: 'absolute', left: 20, zIndex: 5, minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 22 },
+  newTabButton: { position: 'absolute', right: 20, zIndex: 5, minHeight: 44, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 24 },
 });

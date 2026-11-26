@@ -1,7 +1,7 @@
 import { BrowserScreen } from '@/components/browser/browser-screen';
 import { OnboardingScreen } from '@/components/onboarding/onboarding-screen';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ONBOARDING_COMPLETED_KEY } from '@/constants/onboarding';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 

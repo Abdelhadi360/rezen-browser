@@ -454,6 +454,7 @@ export function BrowserScreen() {
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
   const webViewRef = useRef<WebView<WebViewProps>>(null);
   const webViewCaptureRef = useRef<ComponentRef<typeof Animated.View>>(null);
+  const handledExternalUrls = useRef(new Set<string>());
   const [tabs, setTabs] = useState<BrowserTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [searchEngine, setSearchEngine] = useState<SearchEngine>('Google');
@@ -623,6 +624,26 @@ export function BrowserScreen() {
     }, 500);
     return () => clearTimeout(timer);
   }, [activeTabId, isReady, tabs]);
+
+  useEffect(() => {
+    if (!isReady) return;
+
+    const openExternalUrl = (url: string | null) => {
+      if (!url || !/^https?:\/\//i.test(url) || handledExternalUrls.current.has(url)) return;
+      handledExternalUrls.current.add(url);
+      const tab = makeTab(url);
+      setTabs((current) => [...current, tab]);
+      setActiveTabId(tab.id);
+      setIsTabOverviewOpen(false);
+      setIsEditingAddress(false);
+      setChromeVisible(true);
+    };
+
+    const subscription = Linking.addEventListener('url', ({ url }) => openExternalUrl(url));
+    void Linking.getInitialURL().then(openExternalUrl).catch(() => undefined);
+
+    return () => subscription.remove();
+  }, [isReady]);
 
   useEffect(() => {
     if (!activeTab) {

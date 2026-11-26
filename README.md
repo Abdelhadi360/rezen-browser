@@ -41,8 +41,8 @@ Then use the Expo dev tools to open the app in:
 
 - a simulator/emulator
 - a development build
-- Expo Go for quick smoke tests
 - the web preview when needed
+Note: Testing the browser requires a development build
 
 ## Browser architecture
 
