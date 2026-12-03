@@ -6,8 +6,8 @@ import { Image } from 'expo-image';
 import { Button } from 'heroui-native';
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, Extrapolation, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, Extrapolation, interpolate, SlideInLeft, SlideInRight, SlideOutLeft, SlideOutRight, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import rezenIcon from '../../../assets/app-icons/rezen-default.png';
 import vollkornFont from '../../../assets/fonts/Vollkorn-Regular.ttf';
@@ -28,6 +28,7 @@ export function OnboardingScreen({ onFinish }: { onFinish: () => void }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [showFeatures, setShowFeatures] = useState(false);
+  const [hasEnteredFeatures, setHasEnteredFeatures] = useState(false);
   const [fontsLoaded] = useFonts({
     'Vollkorn': vollkornFont,
   });
@@ -106,7 +107,10 @@ export function OnboardingScreen({ onFinish }: { onFinish: () => void }) {
           size="lg"
           feedbackVariant="scale"
           accessibilityLabel="Start browsing"
-          onPress={() => setShowFeatures(true)}
+          onPress={() => {
+            setHasEnteredFeatures(true);
+            setShowFeatures(true);
+          }}
           style={styles.startButton}>
           <Button.Label style={styles.startLabel}>Start</Button.Label>
         </Button>
@@ -114,31 +118,42 @@ export function OnboardingScreen({ onFinish }: { onFinish: () => void }) {
     </View>
   );
 
-  if (showFeatures) {
-    return (
-      <FeatureOnboarding
-        onBack={() => setShowFeatures(false)}
-        onFinish={() => { void finishOnboarding(); }}
-      />
-    );
-  }
-
   return (
     <View style={[styles.root, { width, height }]}>
-      <CompatibleMaskedView
-        style={StyleSheet.absoluteFill}
-        androidRenderingMode={Platform.OS === 'android' ? 'hardware' : undefined}
-        maskElement={
-          <View style={[StyleSheet.absoluteFill, styles.maskCanvas]}>
-            <Animated.View
-              renderToHardwareTextureAndroid
-              style={[styles.maskShape, { width: introSize, height: introSize }, introMaskStyle]}>
-              <Image source={rezenMask} style={StyleSheet.absoluteFill} contentFit="contain" />
-            </Animated.View>
-          </View>
-        }>
-        {onboardingScreen}
-      </CompatibleMaskedView>
+      {showFeatures ? (
+        <Animated.View
+          key="features"
+          entering={SlideInRight.duration(560).easing(Easing.out(Easing.cubic))}
+          exiting={SlideOutRight.duration(440).easing(Easing.in(Easing.cubic))}
+          style={StyleSheet.absoluteFill}>
+          <FeatureOnboarding
+            fontsLoaded={fontsLoaded}
+            onBack={() => setShowFeatures(false)}
+            onFinish={() => { void finishOnboarding(); }}
+          />
+        </Animated.View>
+      ) : (
+        <Animated.View
+          key="welcome"
+          entering={hasEnteredFeatures ? SlideInLeft.duration(560).easing(Easing.out(Easing.cubic)) : undefined}
+          exiting={hasEnteredFeatures ? SlideOutLeft.duration(440).easing(Easing.in(Easing.cubic)) : undefined}
+          style={StyleSheet.absoluteFill}>
+          <CompatibleMaskedView
+            style={StyleSheet.absoluteFill}
+            androidRenderingMode={Platform.OS === 'android' ? 'hardware' : undefined}
+            maskElement={
+              <View style={[StyleSheet.absoluteFill, styles.maskCanvas]}>
+                <Animated.View
+                  renderToHardwareTextureAndroid
+                  style={[styles.maskShape, { width: introSize, height: introSize }, introMaskStyle]}>
+                  <Image source={rezenMask} style={StyleSheet.absoluteFill} contentFit="contain" />
+                </Animated.View>
+              </View>
+            }>
+            {onboardingScreen}
+          </CompatibleMaskedView>
+        </Animated.View>
+      )}
     </View>
   );
 }

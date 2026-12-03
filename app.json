@@ -49,6 +49,9 @@
         }
       ],
       "expo-sharing",
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser",
       [
         "./plugins/with-android-widget-launch",
         {

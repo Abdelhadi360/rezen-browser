@@ -36,6 +36,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# local release notes
+/release.md
+
 example
 
 # generated native folders

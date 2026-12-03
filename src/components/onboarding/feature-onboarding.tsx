@@ -1,7 +1,9 @@
 import { Image } from 'expo-image';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Command, ExternalLink, Globe2, Layers2, Search, X } from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import { Button } from 'heroui-native';
+import { ArrowRight, Check, ChevronDown, Command, ExternalLink, Globe2, Layers2, Search, X } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
+import Animated, { interpolateColor, useAnimatedProps, useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -15,13 +17,13 @@ const PAGES = [
   {
     title: 'Search the whole web with @',
     description: 'Type @, choose a site, and search right from the address bar.',
-    color: '#D96F7A',
+    color: '#e97783',
     kind: 'search',
   },
   {
     title: 'Peek before you open',
     description: 'Long-press any link to preview it without leaving your page.',
-    color: '#70C5D1',
+    color: '#82b6f1',
     kind: 'preview',
   },
   {
@@ -37,14 +39,41 @@ const PAGES = [
     kind: 'default',
   },
 ] as const;
+const FOOTER_TINTS = ['#FFF0EB', '#E8F7F9', '#EEF5E9', '#F3EDF5'];
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-export function FeatureOnboarding({ onFinish, onBack }: { onFinish: () => void; onBack: () => void }) {
+export function FeatureOnboarding({ onFinish, onBack, fontsLoaded }: { onFinish: () => void; onBack: () => void; fontsLoaded: boolean }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const scrollRef = useRef<ScrollViewInstance | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [isRequestingDefault, setIsRequestingDefault] = useState(false);
   const [defaultMessage, setDefaultMessage] = useState('');
+  const pageProgress = useDerivedValue(() => withTiming(pageIndex, { duration: 350 }));
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (pageIndex > 0) {
+        const previousPage = pageIndex - 1;
+        scrollRef.current?.scrollTo({ x: width * previousPage, animated: true });
+        setPageIndex(previousPage);
+      } else {
+        onBack();
+      }
+      return true;
+    });
+
+    return () => subscription.remove();
+  }, [onBack, pageIndex, width]);
+
+  const footerTintStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(pageProgress.value, [0, 1, 2, 3], FOOTER_TINTS),
+  }));
+  const waveTintProps = useAnimatedProps(() => ({
+    fill: interpolateColor(pageProgress.value, [0, 1, 2, 3], FOOTER_TINTS),
+  }));
 
   function handleMomentumEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
     setPageIndex(Math.max(0, Math.min(PAGES.length - 1, Math.round(event.nativeEvent.contentOffset.x / width))));
@@ -99,7 +128,7 @@ export function FeatureOnboarding({ onFinish, onBack }: { onFinish: () => void; 
               { width, height, backgroundColor: item.color, paddingTop: insets.top + 44 },
             ]}>
             <GrainOverlay />
-            <Text style={styles.title}>{item.title}</Text>
+            <Text style={[styles.title, fontsLoaded ? styles.vollkorn : undefined]}>{item.title}</Text>
             <Text style={styles.description}>{item.description}</Text>
             <FeatureArtwork kind={item.kind} width={width} />
             {index === 3 && defaultMessage ? (
@@ -109,44 +138,39 @@ export function FeatureOnboarding({ onFinish, onBack }: { onFinish: () => void; 
         ))}
       </ScrollView>
 
-      <View pointerEvents="box-none" style={[styles.footerWrap, { paddingBottom: insets.bottom + 14 }]}>
-        <Svg width="100%" height={25} viewBox="0 0 400 25" preserveAspectRatio="none" style={styles.wave}>
-          <Path d="M0 13 C10 1 18 1 28 13 S46 25 56 13 S74 1 84 13 S102 25 112 13 S130 1 140 13 S158 25 168 13 S186 1 196 13 S214 25 224 13 S242 1 252 13 S270 25 280 13 S298 1 308 13 S326 25 336 13 S354 1 364 13 S382 25 400 12 L400 25 L0 25 Z" fill="#FFF0EB" />
+      <View pointerEvents="box-none" style={styles.footerWrap}>
+        <Svg width="100%" height={18} viewBox="0 0 400 25" preserveAspectRatio="none" style={styles.wave}>
+          <AnimatedPath animatedProps={waveTintProps} d="M0 13 C7 1 15 1 23 13 S38 25 46 13 S61 1 69 13 S84 25 92 13 S107 1 115 13 S130 25 138 13 S153 1 161 13 S176 25 184 13 S199 1 207 13 S222 25 230 13 S245 1 253 13 S268 25 276 13 S291 1 299 13 S314 25 322 13 S337 1 345 13 S360 25 368 13 S383 1 391 13 S398 23 400 13 L400 25 L0 25 Z" />
         </Svg>
-        <View style={styles.footer}>
+        <Animated.View style={[styles.footer, { paddingBottom: insets.bottom + 6 }, footerTintStyle]}>
           <View style={styles.footerTop}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={pageIndex === 0 ? 'Back to welcome' : 'Previous page'}
-              onPress={() => pageIndex === 0 ? onBack() : moveTo(pageIndex - 1)}
-              style={styles.backButton}>
-              <ArrowLeft size={22} color="#26252B" strokeWidth={2} />
-            </Pressable>
-            <View style={styles.dots} accessibilityLabel={`Page ${pageIndex + 1} of ${PAGES.length}`}>
+            <View style={styles.footerSide}>
+              {pageIndex === PAGES.length - 1 ? (
+                <Button variant="ghost" size="sm" feedbackVariant="scale" onPress={onFinish} style={styles.skipButton}>
+                  <Button.Label style={styles.skipLabel}>Skip</Button.Label>
+                </Button>
+              ) : null}
+            </View>
+            <View pointerEvents="none" style={styles.dots} accessibilityLabel={`Page ${pageIndex + 1} of ${PAGES.length}`}>
               {PAGES.map((item, index) => (
                 <View key={item.kind} style={[styles.dot, index === pageIndex && styles.activeDot]} />
               ))}
             </View>
-            <Pressable
+            <Button
+              variant="primary"
+              size="md"
+              feedbackVariant="scale"
               accessibilityRole="button"
               accessibilityLabel={pageIndex === PAGES.length - 1 ? 'Set Rezen as default browser' : 'Next page'}
-              disabled={isRequestingDefault}
+              isDisabled={isRequestingDefault}
               onPress={() => pageIndex === PAGES.length - 1 ? void handleDefaultRequest() : moveTo(pageIndex + 1)}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed, isRequestingDefault && styles.disabled]}>
-              {pageIndex === PAGES.length - 1
-                ? <Globe2 size={20} color="#FFFFFF" />
-                : <ArrowRight size={22} color="#FFFFFF" />}
-              <Text style={styles.primaryLabel}>
-                {isRequestingDefault ? 'Opening...' : pageIndex === PAGES.length - 1 ? 'Make default' : 'Next'}
-              </Text>
-            </Pressable>
+              style={styles.primaryButton}>
+              <Button.Label style={styles.primaryLabel}>
+                {isRequestingDefault ? 'Opening...' : pageIndex === PAGES.length - 1 ? 'Set default' : 'Next'}
+              </Button.Label>
+            </Button>
           </View>
-          {pageIndex === PAGES.length - 1 ? (
-            <Pressable accessibilityRole="button" onPress={onFinish} style={styles.skipButton}>
-              <Text style={styles.skipLabel}>{Platform.OS === 'ios' ? 'Continue to Settings later' : 'Not now'}</Text>
-            </Pressable>
-          ) : <View style={styles.footerSpacer} />}
-        </View>
+        </Animated.View>
       </View>
     </View>
   );
@@ -288,18 +312,16 @@ const styles = StyleSheet.create({
   systemPromptConfirm: { color: '#315DE8', fontSize: 12, fontWeight: '700' },
   defaultMessage: { zIndex: 1, maxWidth: 370, marginTop: 15, color: '#FFFCF8', fontSize: 13, lineHeight: 19, textAlign: 'center' },
   footerWrap: { position: 'absolute', right: 0, bottom: 0, left: 0 },
-  wave: { position: 'absolute', top: -24, left: 0 },
-  footer: { minHeight: 159, justifyContent: 'space-between', paddingHorizontal: 28, paddingTop: 28, backgroundColor: '#FFF0EB' },
-  footerTop: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  backButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#E6D7D5' },
+  wave: { position: 'absolute', top: -17, left: 0 },
+  footer: { paddingHorizontal: 24, paddingTop: 12 },
+  footerTop: { minHeight: 48, position: 'relative', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  footerSide: { width: 104, alignItems: 'flex-start' },
+  dots: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#E6D7D5' },
   activeDot: { backgroundColor: '#D96F7A' },
-  primaryButton: { minWidth: 132, height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 28, backgroundColor: '#1551F5' },
-  primaryLabel: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
-  pressed: { opacity: 0.78 },
-  disabled: { opacity: 0.6 },
-  skipButton: { alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 8 },
-  skipLabel: { color: '#6E6870', fontSize: 13, fontWeight: '600' },
-  footerSpacer: { height: 38 },
+  primaryButton: { minWidth: 104, height: 46, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: 24, backgroundColor: '#1551F5' },
+  primaryLabel: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  skipButton: { minWidth: 70, height: 40, alignItems: 'center', justifyContent: 'center' },
+  skipLabel: { color: '#26252B', fontSize: 14, fontWeight: '600' },
+  vollkorn: { fontFamily: 'Vollkorn' },
 });
