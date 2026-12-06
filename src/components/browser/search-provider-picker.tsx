@@ -5,6 +5,7 @@ import { ScanSearch, X } from 'lucide-react-native';
 import type { ComponentRef, RefObject } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { Colors, type ThemeColors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 
 export type SearchProviderId = 'google' | 'bing' | 'duckduckgo' | 'wikipedia' | 'perplexity' | 'chatgpt';
@@ -54,8 +55,9 @@ export function SearchProviderPicker({
   placement: 'top' | 'bottom';
   compact?: boolean;
 }) {
-  const { appearance } = useSheetAppearance();
-  const useBlur = appearance === 'blur' && Platform.OS === 'android';
+  const { appearance, colorScheme } = useSheetAppearance();
+  const colors = Colors[colorScheme];
+  const useBlur = appearance === 'blur';
   const provider = SEARCH_PROVIDERS.find((item) => item.id === providerId);
   return (
     <Popover isOpen={isOpen} onOpenChange={onOpenChange}>
@@ -65,13 +67,13 @@ export function SearchProviderPicker({
           size="sm"
           accessibilityLabel={isOpen && !provider ? 'Cancel provider search' : provider ? `Search with ${provider.name}` : 'Choose a search provider'}
           onPress={isOpen && !provider ? onCancel : undefined}
-          style={[styles.providerBadge, compact && styles.compactBadge, !provider && !isOpen && styles.emptyBadge]}>
+          style={[styles.providerBadge, { backgroundColor: colors.backgroundElement }, compact && styles.compactBadge, !provider && !isOpen && styles.emptyBadge]}>
           {provider ? (
             <>
               <ProviderLogo provider={provider} size={compact ? 16 : 18} />
               <Button.Label style={styles.providerLabel}>{provider.name}</Button.Label>
             </>
-          ) : isOpen ? <X size={compact ? 14 : 16} color="#4D555B" /> : compact ? <ScanSearch size={22} color="#85878B" strokeWidth={2.2} /> : null}
+          ) : isOpen ? <X size={compact ? 14 : 16} color={colors.textSecondary} /> : compact ? <ScanSearch size={22} color={colors.textSecondary} strokeWidth={2.2} /> : null}
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -84,19 +86,19 @@ export function SearchProviderPicker({
           avoidCollisions
           width={250}
           background={null}
-          style={useBlur ? { ...styles.providerPopover, ...styles.transparentPopover } : styles.providerPopover}>
+          style={{ ...styles.providerPopover, ...(useBlur ? styles.transparentPopover : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated, borderColor: colors.border }}>
           {useBlur ? (
             <BlurView
-              blurTarget={blurTargetRef}
-              blurMethod="dimezisBlurViewSdk31Plus"
+              blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
+              blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}
               intensity={72}
-              tint="light"
+              tint={colorScheme === 'dark' ? 'dark' : 'light'}
               pointerEvents="none"
               style={StyleSheet.absoluteFill}
             />
           ) : null}
           <View style={styles.popoverContent}>
-            <ProviderRecommendations query={query} onChoose={onChoose} />
+            <ProviderRecommendations query={query} onChoose={onChoose} colors={colors} />
           </View>
         </Popover.Content>
       </Popover.Portal>
@@ -117,9 +119,11 @@ function ProviderLogo({ provider, size }: { provider: SearchProvider; size: numb
 function ProviderRecommendations({
   query,
   onChoose,
+  colors,
 }: {
   query: string;
   onChoose: (provider: SearchProvider) => void;
+  colors: ThemeColors;
 }) {
   const matches = SEARCH_PROVIDERS.filter((provider) => provider.name.toLowerCase().includes(query.toLowerCase()));
   return (
@@ -129,7 +133,7 @@ function ProviderRecommendations({
           <ProviderLogo provider={provider} size={18} />
           <Button.Label>{provider.name}</Button.Label>
         </Button>
-      )) : <Text style={styles.noResults}>No matching providers</Text>}
+      )) : <Text style={[styles.noResults, { color: colors.textSecondary }]}>No matching providers</Text>}
     </View>
   );
 }
@@ -139,7 +143,7 @@ const styles = StyleSheet.create({
   emptyBadge: { backgroundColor: 'transparent' },
   compactBadge: { minWidth: 28, maxWidth: 94, height: 28, gap: 4, paddingHorizontal: 4, borderRadius: 14 },
   providerLabel: { fontSize: 12 },
-  providerPopover: { backgroundColor: '#FFFFFF', zIndex: 50 },
+  providerPopover: { zIndex: 50, borderWidth: 1 },
   transparentPopover: { overflow: 'hidden', backgroundColor: 'transparent' },
   popoverContent: { zIndex: 1 },
   recommendations: { gap: 2 },

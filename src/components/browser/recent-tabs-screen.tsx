@@ -5,6 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { Colors } from '../../constants/theme';
+import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { BrowserGlyph } from './browser-icons';
 import type { BrowserTab } from './types';
 
@@ -40,6 +42,8 @@ export function RecentTabsScreen({
   onCloseAll,
 }: RecentTabsScreenProps) {
   const [centeredIndex, setCenteredIndex] = useState(0);
+  const { colorScheme } = useSheetAppearance();
+  const colors = Colors[colorScheme];
   const itemWidth = Math.min(cardWidth, screenWidth - 40);
   const sideInset = (screenWidth - itemWidth) / 2;
   const stackOverlap = itemWidth * 0.72;
@@ -47,12 +51,12 @@ export function RecentTabsScreen({
   const snapInterval = itemWidth - stackOverlap + stackGap;
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={styles.sheet}>
         <View style={[styles.header, { paddingTop: topInset + 8 }]}>
           <View>
-            <Text style={styles.title}>Recent tabs</Text>
-            <Text style={styles.subtitle}>{tabs.length} {tabs.length === 1 ? 'window' : 'windows'}</Text>
+            <Text style={[styles.title, { color: colors.text }]}>Recent tabs</Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{tabs.length} {tabs.length === 1 ? 'window' : 'windows'}</Text>
           </View>
           <View style={styles.actions}>
             <RecentIconButton label="New tab" icon="plus" onPress={onNewTab} />
@@ -61,8 +65,8 @@ export function RecentTabsScreen({
         </View>
         {tabs.length === 0 ? (
           <View style={styles.emptyTabs}>
-            <View style={styles.emptyTabsMark}><BrowserGlyph name="panels-top-left" size={24} color="#555C61" /></View>
-            <Text style={styles.emptyTabsTitle}>No recent tabs</Text>
+            <View style={[styles.emptyTabsMark, { backgroundColor: colors.backgroundElement }]}><BrowserGlyph name="panels-top-left" size={24} color={colors.textSecondary} /></View>
+            <Text style={[styles.emptyTabsTitle, { color: colors.text }]}>No recent tabs</Text>
             <Button variant="primary" size="sm" onPress={onNewTab} style={styles.emptyTabsButton}>
               <BrowserGlyph name="plus" size={17} color="#FFFFFF" />
               <Button.Label>New tab</Button.Label>
@@ -152,6 +156,8 @@ function RecentTabCard({
   onSelect: (tab: BrowserTab) => void;
   onClose: (tabId: string) => void;
 }) {
+  const { colorScheme } = useSheetAppearance();
+  const colors = Colors[colorScheme];
   const translateY = useSharedValue(0);
   const opacity = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
@@ -202,7 +208,7 @@ function RecentTabCard({
           onPress={() => onSelect(tab)}
           style={[styles.tabPreview, { backgroundColor: safePageColor(tab.pageSurfaceColor ?? '#F3F4F5') }]}>
           {tab.thumbnail ? <Image source={{ uri: tab.thumbnail }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-          <View style={styles.tabTitle}><Text numberOfLines={1} style={styles.tabTitleText}>{tab.title}</Text></View>
+          <View style={styles.tabTitle}><Text numberOfLines={1} style={[styles.tabTitleText, { color: colors.text }]}>{tab.title}</Text></View>
         </Pressable>
       </Animated.View>
     </GestureDetector>

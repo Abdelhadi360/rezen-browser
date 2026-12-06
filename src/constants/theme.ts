@@ -14,17 +14,26 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    surface: '#FFFFFF',
+    surfaceElevated: '#F8F8F6',
+    border: '#E2E4E6',
+    accent: '#343A40',
   },
   dark: {
     text: '#ffffff',
-    background: '#000000',
+    background: '#111315',
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
+    surface: '#191B1E',
+    surfaceElevated: '#24272B',
+    border: '#3A3E43',
+    accent: '#E4E7EA',
   },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type ThemeColors = { [Key in keyof typeof Colors.light]: string };
 
 export const Fonts = Platform.select({
   ios: {

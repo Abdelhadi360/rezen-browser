@@ -32,6 +32,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import WebView, { type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
 
+import { Colors } from '../../constants/theme';
+import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { BrowserGlyph } from './browser-icons';
 import { FontInfoSheet, type FontSelectionInfo } from './font-info-sheet';
 import { NewTabScreen } from './new-tab-screen';
@@ -450,6 +452,8 @@ function resolveAddress(input: string, searchEngine: SearchEngine) {
 
 export function BrowserScreen() {
   const insets = useSafeAreaInsets();
+  const { colorScheme } = useSheetAppearance();
+  const colors = Colors[colorScheme];
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
   const webViewRef = useRef<WebView<WebViewProps>>(null);
@@ -1122,7 +1126,7 @@ export function BrowserScreen() {
   const safeAreaScript = `(function(){var inset=${Platform.OS === 'android' ? insets.top : 0};function apply(){if(!document.body)return false;var body=document.body;var current=parseFloat(window.getComputedStyle(body).paddingTop)||0;body.style.paddingTop=Math.max(current,inset)+'px';document.documentElement.style.setProperty('--thermal-safe-area-top',inset+'px');return true;}if(!apply()){var timer=setInterval(function(){if(apply())clearInterval(timer);},250);setTimeout(function(){clearInterval(timer);},3000);}})();true;`;
 
   return (
-    <BlurTargetView ref={blurTargetRef} style={[styles.root, isTabOverviewOpen && styles.recentsCanvas]}>
+    <BlurTargetView ref={blurTargetRef} style={[styles.root, { backgroundColor: colors.background }, isTabOverviewOpen && styles.recentsCanvas]}>
       {hasPage && activeTab?.url ? (
         <Animated.View style={[styles.webViewTrack, splitMainMotion]}>
           <Animated.View
@@ -1211,10 +1215,10 @@ export function BrowserScreen() {
           <View collapsable={false} style={styles.newTabGestureHost}>
             <NewTabScreen
               motionStyle={homeMotion}
+              homePinchGesture={homePinchGesture}
               blurTargetRef={blurTargetRef}
               recentTabs={recentTabs.slice(0, 2)}
               onOpenRecentTabs={() => setIsTabOverviewOpen(true)}
-              onSelectRecentTab={selectRecentTab}
               addressDraft={addressDraft}
               onAddressChange={(value) => handleAddressChange(value, 'home')}
               onSubmit={(value) => { void submitAddress(value); }}

@@ -20,6 +20,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, FadeInDown, FadeOut, interpolate, runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import WebView from 'react-native-webview';
 
+import { Colors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 
 export type WebContextTarget = {
@@ -67,8 +68,9 @@ export function WebContextMenu({
   onDismiss: () => void;
 }) {
   const { width, height } = useWindowDimensions();
-  const { appearance } = useSheetAppearance();
-  const useBlur = appearance === 'blur' && Platform.OS === 'android';
+  const { appearance, colorScheme } = useSheetAppearance();
+  const colors = Colors[colorScheme];
+  const useBlur = appearance === 'blur';
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<PopoverTriggerRef>(null);
   const menuSurfaceRef = useRef<ComponentRef<typeof View>>(null);
@@ -109,13 +111,13 @@ export function WebContextMenu({
             width={Math.min(290, width - 24)}
             insets={{ top: 12, right: 12, bottom: 12, left: 12 }}
             animation={{ entering: FadeInDown.duration(180), exiting: FadeOut.duration(140) }}
-            style={useBlur ? { ...styles.menu, ...styles.transparentMenu } : styles.menu}>
+            style={{ ...styles.menu, ...(useBlur ? styles.transparentMenu : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated, borderColor: colors.border }}>
             {useBlur ? (
               <BlurView
-                blurTarget={blurTargetRef}
-                blurMethod="dimezisBlurViewSdk31Plus"
+                blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
+                blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}
                 intensity={72}
-                tint="light"
+                tint={colorScheme === 'dark' ? 'dark' : 'light'}
                 pointerEvents="none"
                 style={StyleSheet.absoluteFill}
               />
@@ -129,7 +131,7 @@ export function WebContextMenu({
                 });
               }}>
               <ScrollView bounces={false} style={{ maxHeight: Math.min(420, height - 32) }}>
-              {target.label ? <Text numberOfLines={1} style={styles.targetLabel}>{target.label}</Text> : null}
+              {target.label ? <Text numberOfLines={1} style={[styles.targetLabel, { color: colors.textSecondary }]}>{target.label}</Text> : null}
               {actions.map((action) => {
                 const Icon = action.icon;
                 return (
@@ -142,8 +144,8 @@ export function WebContextMenu({
                         onAction(action.id, menuRectRef.current);
                       }}
                       style={styles.menuItem}>
-                      <Icon size={18} color={action.destructive ? '#B64239' : '#373D42'} strokeWidth={1.9} />
-                      <Button.Label style={action.destructive ? styles.destructiveText : styles.menuText}>{action.label}</Button.Label>
+                      <Icon size={18} color={action.destructive ? '#B64239' : colors.text} strokeWidth={1.9} />
+                      <Button.Label style={action.destructive ? styles.destructiveText : { ...styles.menuText, color: colors.text }}>{action.label}</Button.Label>
                     </Button>
                   </View>
                 );
@@ -336,12 +338,13 @@ function SplitDivider({
   onSwapOrder: () => void;
   onClose: () => void;
 }) {
-  const { appearance } = useSheetAppearance();
-  const useBlur = appearance === 'blur' && Platform.OS === 'android';
+  const { appearance, colorScheme } = useSheetAppearance();
+  const colors = Colors[colorScheme];
+  const useBlur = appearance === 'blur';
 
   return (
     <GestureDetector gesture={gesture}>
-      <View collapsable={false} style={styles.splitDivider}>
+      <View collapsable={false} style={[styles.splitDivider, { backgroundColor: colors.backgroundElement }]}>
         <Popover isOpen={isOptionsOpen} onOpenChange={setIsOptionsOpen}>
           <Popover.Trigger ref={triggerRef} asChild>
             <Pressable accessibilityRole="button" accessibilityLabel="Split view options" style={styles.splitHandleTouch}>
@@ -350,23 +353,23 @@ function SplitDivider({
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Overlay />
-            <Popover.Content presentation="popover" placement="top" align="center" width={220} style={useBlur ? { ...styles.splitOptions, ...styles.transparentMenu } : styles.splitOptions}>
+            <Popover.Content presentation="popover" placement="top" align="center" width={220} style={{ ...styles.splitOptions, ...(useBlur ? styles.transparentMenu : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated, borderColor: colors.border }}>
               {useBlur ? (
                 <BlurView
-                  blurTarget={blurTargetRef}
-                  blurMethod="dimezisBlurViewSdk31Plus"
+                  blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
+                  blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}
                   intensity={72}
-                  tint="light"
+                  tint={colorScheme === 'dark' ? 'dark' : 'light'}
                   pointerEvents="none"
                   style={StyleSheet.absoluteFill}
                 />
               ) : null}
               <Button variant="ghost" size="sm" onPress={() => { setIsOptionsOpen(false); onSwapOrder(); }} style={styles.optionButton}>
-                <ArrowUpDown size={17} color="#373D42" />
+                <ArrowUpDown size={17} color={colors.text} />
                 <Button.Label>Swap pane order</Button.Label>
               </Button>
               <Button variant="ghost" size="sm" onPress={() => { setIsOptionsOpen(false); onClose(); }} style={styles.optionButton}>
-                <X size={17} color="#373D42" />
+                <X size={17} color={colors.text} />
                 <Button.Label>Close split view</Button.Label>
               </Button>
             </Popover.Content>
@@ -380,12 +383,12 @@ function SplitDivider({
 const styles = StyleSheet.create({
   menuLayer: { ...StyleSheet.absoluteFill, zIndex: 50 },
   contextAnchor: { position: 'absolute', width: 2, height: 2, backgroundColor: 'transparent' },
-  menu: { overflow: 'hidden', borderRadius: 20, borderCurve: 'continuous', backgroundColor: '#FFFFFF' },
+  menu: { overflow: 'hidden', borderRadius: 20, borderCurve: 'continuous', borderWidth: 1 },
   transparentMenu: { backgroundColor: 'transparent' },
   popoverContent: { zIndex: 1 },
-  targetLabel: { paddingHorizontal: 15, paddingTop: 13, paddingBottom: 8, color: '#80868B', fontSize: 12 },
+  targetLabel: { paddingHorizontal: 15, paddingTop: 13, paddingBottom: 8, fontSize: 12 },
   menuItem: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 12, paddingHorizontal: 14, borderRadius: 9 },
-  menuText: { color: '#30363B', fontSize: 14, fontWeight: '500' },
+  menuText: { fontSize: 14, fontWeight: '500' },
   destructiveText: { color: '#B64239' },
   previewLayer: { flex: 1 },
   previewBackdrop: { backgroundColor: '#14191C' },
@@ -400,7 +403,7 @@ const styles = StyleSheet.create({
   splitDivider: { height: 12, width: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: '#D8DCDE' },
   splitHandleTouch: { width: 56, height: 28, alignItems: 'center', justifyContent: 'center' },
   splitHandlePill: { width: 40, height: 4, borderRadius: 2, backgroundColor: '#727A80' },
-  splitOptions: { gap: 3, padding: 5, borderRadius: 13, backgroundColor: '#FFFFFF' },
+  splitOptions: { gap: 3, padding: 5, borderRadius: 13, borderWidth: 1 },
   optionButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 10, paddingHorizontal: 10, borderRadius: 9 },
   splitWebView: { flex: 1, backgroundColor: '#FFFFFF' },
 });

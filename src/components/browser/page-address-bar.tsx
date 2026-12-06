@@ -3,6 +3,7 @@ import { BottomSheet, Button, type PopoverTriggerRef } from 'heroui-native';
 import type { ComponentRef, RefObject } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, TextInput, View } from 'react-native';
 
+import { Colors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { BrowserGlyph } from './browser-icons';
 import { WebsiteColorControls, type WebsiteColorTarget } from './page-color-controls';
@@ -78,7 +79,8 @@ export function PageAddressBar({
   onColorChange,
   onColorReset,
 }: PageAddressBarProps) {
-  const { appearance } = useSheetAppearance();
+  const { appearance, colorScheme } = useSheetAppearance();
+  const colors = Colors[colorScheme];
   const useBlur = appearance === 'blur';
 
   return (
@@ -104,7 +106,7 @@ export function PageAddressBar({
         onBlur={onBlur}
         onSubmitEditing={({ nativeEvent }) => onSubmit(nativeEvent.text)}
         placeholder="Search or enter an address"
-        placeholderTextColor="#858B90"
+        placeholderTextColor={colors.textSecondary}
         returnKeyType="go"
         autoCapitalize="none"
         autoCorrect={false}
@@ -139,35 +141,35 @@ export function PageAddressBar({
             snapPoints={['90%']}
             enableDynamicSizing={false}
             contentContainerClassName="h-full"
-            backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
+            backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : colorScheme === 'dark' ? 'rounded-t-[28px] bg-[#191B1E]' : 'rounded-t-[28px]'}>
             {Platform.OS === 'android' && useBlur ? (
               <BlurView
                 blurTarget={blurTargetRef}
                 blurMethod="dimezisBlurViewSdk31Plus"
                 intensity={72}
-                tint="light"
+                tint={colorScheme === 'dark' ? 'dark' : 'light'}
                 pointerEvents="none"
                 style={StyleSheet.absoluteFill}
               />
             ) : null}
             <View style={styles.sheetContent}>
               <View style={styles.sheetHeader}>
-                <BottomSheet.Title style={styles.sheetTitle}>Page appearance</BottomSheet.Title>
+                <BottomSheet.Title style={[styles.sheetTitle, { color: colors.text }]}>Page appearance</BottomSheet.Title>
                 <BottomSheet.Close />
               </View>
             <View style={styles.overflowActions}>
               <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Go back" isDisabled={!canGoBack} onPress={onGoBack} style={styles.popoverAction}>
-                <BrowserGlyph name="chevron-left" size={17} color="#30353A" />
+                <BrowserGlyph name="chevron-left" size={17} color={colors.text} />
               </Button>
               <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Go forward" isDisabled={!canGoForward} onPress={onGoForward} style={styles.popoverAction}>
-                <BrowserGlyph name="chevron-right" size={17} color="#30353A" />
+                <BrowserGlyph name="chevron-right" size={17} color={colors.text} />
               </Button>
               <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Refresh page" onPress={onRefresh} style={styles.popoverAction}>
-                <BrowserGlyph name="rotate-cw" size={17} color="#30353A" />
+                <BrowserGlyph name="rotate-cw" size={17} color={colors.text} />
               </Button>
             </View>
             <View style={styles.popoverDivider} />
-            <SquircleSurface cornerSmoothing={0.82} style={styles.colorControlsSurface}>
+            <SquircleSurface cornerSmoothing={0.82} style={[styles.colorControlsSurface, { backgroundColor: colors.backgroundElement }]}>
               <WebsiteColorControls
                 target={colorTarget}
                 color={colorValue}
@@ -190,9 +192,9 @@ const styles = StyleSheet.create({
   overflowTrigger: { width: 28, height: 36, alignItems: 'center', justifyContent: 'center' },
   sheetContent: { flex: 1, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28, gap: 14 },
   sheetHeader: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sheetTitle: { color: '#252A2E', fontSize: 18, fontWeight: '700' },
+  sheetTitle: { fontSize: 18, fontWeight: '700' },
   overflowActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   popoverAction: { flex: 1, height: 44, minHeight: 44, borderRadius: 12 },
   popoverDivider: { height: 1, marginVertical: 11, backgroundColor: '#E7E9EA' },
-  colorControlsSurface: { padding: 14, borderRadius: 22, backgroundColor: '#F6F7F7', overflow: 'hidden' },
+  colorControlsSurface: { padding: 14, borderRadius: 22, overflow: 'hidden' },
 });
