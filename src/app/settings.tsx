@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import { Button, Label, Radio, RadioGroup } from 'heroui-native';
 import { ArrowRight, BookOpen, ChevronLeft, MessageCircle } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from '../../app.json';
 import { Colors } from '../constants/theme';
@@ -19,6 +20,7 @@ export default function SettingsScreen() {
   const { appearance, setAppearance, themeMode, setThemeMode, colorScheme } = useSheetAppearance();
   const colors = Colors[colorScheme];
   const [searchEngine, setSearchEngine] = useState<SearchEngine>('Google');
+  const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(SEARCH_ENGINE_KEY).then((saved) => {
@@ -32,128 +34,146 @@ export default function SettingsScreen() {
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16, backgroundColor: colors.background }]}>
-      <View style={styles.header}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <BlurTargetView ref={blurTargetRef} style={styles.scrollTarget}>
+        <ScrollView
+          style={styles.sectionsScroll}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.sections, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Search</Text>
+            <Text style={[styles.description, { color: colors.textSecondary }]}>Choose where searches from the address field go.</Text>
+            <RadioGroup
+              value={searchEngine}
+              onValueChange={(engine) => {
+                if (SEARCH_ENGINES.includes(engine as SearchEngine)) chooseSearchEngine(engine as SearchEngine);
+              }}
+              style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {SEARCH_ENGINES.map((engine) => {
+                const selected = searchEngine === engine;
+                return (
+                  <RadioGroup.Item
+                    key={engine}
+                    value={engine}
+                    style={[styles.option, { borderBottomColor: colors.border }, selected && { backgroundColor: colors.backgroundElement }]}>
+                    <Label>{engine}</Label>
+                    <Radio />
+                  </RadioGroup.Item>
+                );
+              })}
+            </RadioGroup>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Panels</Text>
+            <Text style={[styles.description, { color: colors.textSecondary }]}>Choose the background used by sheets and popovers.</Text>
+            <RadioGroup
+              value={appearance}
+              onValueChange={(value) => {
+                if (value === 'normal' || value === 'blur') setAppearance(value as SheetAppearance);
+              }}
+              style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {(['normal', 'blur'] as const).map((option, index) => (
+                <RadioGroup.Item
+                  key={option}
+                  value={option}
+                  style={[styles.option, { borderBottomColor: colors.border }, index === 1 && styles.lastOption, appearance === option && { backgroundColor: colors.backgroundElement }]}>
+                  <Label>{option === 'normal' ? 'Normal' : 'Blur (Experimental)'}</Label>
+                  <Radio />
+                </RadioGroup.Item>
+              ))}
+            </RadioGroup>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Appearance</Text>
+            <Text style={[styles.description, { color: colors.textSecondary }]}>Choose how Rezen looks.</Text>
+            <RadioGroup
+              value={themeMode}
+              onValueChange={(value) => {
+                if (value === 'system' || value === 'light' || value === 'dark') setThemeMode(value);
+              }}
+              style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {(['system', 'light', 'dark'] as const).map((mode, index) => (
+                <RadioGroup.Item
+                  key={mode}
+                  value={mode}
+                  style={[styles.option, { borderBottomColor: colors.border }, index === 2 && styles.lastOption, themeMode === mode && { backgroundColor: colors.backgroundElement }]}>
+                  <Label>{mode[0].toUpperCase() + mode.slice(1)}</Label>
+                  <Radio />
+                </RadioGroup.Item>
+              ))}
+            </RadioGroup>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Getting started</Text>
+            <Button
+              variant="secondary"
+              onPress={() => router.push('/onboarding' as never)}
+              style={styles.gradientButton}>
+              <Button.Label style={{ color: colors.text }}>Show onboarding</Button.Label>
+              <ArrowRight size={17} color={colors.textSecondary} strokeWidth={2} />
+            </Button>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>About</Text>
+            <View style={[styles.aboutPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={styles.versionRow}>
+                <Text style={[styles.aboutLabel, { color: colors.text }]}>Rezen Browser</Text>
+                <Text style={[styles.versionText, { color: colors.textSecondary }]}>Version {appConfig.expo.version}</Text>
+              </View>
+              <Button
+                variant="ghost"
+                size="md"
+                onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/blob/main/README.md`); }}
+                style={[styles.aboutButton, { borderTopColor: colors.border }]}>
+                <BookOpen size={17} color={colors.textSecondary} />
+                <Button.Label style={{ color: colors.text }}>About Rezen</Button.Label>
+                <ArrowRight size={16} color={colors.textSecondary} />
+              </Button>
+              <Button
+                variant="ghost"
+                size="md"
+                onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/issues/new`); }}
+                style={[styles.aboutButton, { borderTopColor: colors.border }]}>
+                <MessageCircle size={17} color={colors.textSecondary} />
+                <Button.Label style={{ color: colors.text }}>Send feedback</Button.Label>
+                <ArrowRight size={16} color={colors.textSecondary} />
+              </Button>
+            </View>
+          </View>
+        </ScrollView>
+      </BlurTargetView>
+
+      {appearance === 'blur' ? (
+        <BlurView
+          blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
+          blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}
+          intensity={72}
+          tint={colorScheme === 'dark' ? 'dark' : 'light'}
+          pointerEvents="none"
+          style={[styles.headerBlur, { height: insets.top + 60 }]}
+        />
+      ) : null}
+
+      <View style={[styles.header, { height: insets.top + 60, paddingTop: insets.top + 8, backgroundColor: appearance === 'normal' ? colors.background : 'transparent' }]}>
         <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={19} color={colors.textSecondary} strokeWidth={2} />
         </Button>
         <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
         <View style={styles.headerBalance} />
       </View>
-
-      <ScrollView style={styles.sectionsScroll} showsVerticalScrollIndicator={false} contentContainerStyle={styles.sections}>
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Search</Text>
-        <Text style={[styles.description, { color: colors.textSecondary }]}>Choose where searches from the address field go.</Text>
-        <RadioGroup
-          value={searchEngine}
-          onValueChange={(engine) => {
-            if (SEARCH_ENGINES.includes(engine as SearchEngine)) chooseSearchEngine(engine as SearchEngine);
-          }}
-          style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {SEARCH_ENGINES.map((engine) => {
-            const selected = searchEngine === engine;
-            return (
-              <RadioGroup.Item
-                key={engine}
-                value={engine}
-                style={[styles.option, { borderBottomColor: colors.border }, selected && { backgroundColor: colors.backgroundElement }]}>
-                <Label>{engine}</Label>
-                <Radio />
-              </RadioGroup.Item>
-            );
-          })}
-        </RadioGroup>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Panels</Text>
-        <Text style={[styles.description, { color: colors.textSecondary }]}>Choose the background used by sheets and popovers.</Text>
-        <RadioGroup
-          value={appearance}
-          onValueChange={(value) => {
-            if (value === 'normal' || value === 'blur') setAppearance(value as SheetAppearance);
-          }}
-          style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {(['normal', 'blur'] as const).map((option, index) => (
-            <RadioGroup.Item
-              key={option}
-              value={option}
-              style={[styles.option, { borderBottomColor: colors.border }, index === 1 && styles.lastOption, appearance === option && { backgroundColor: colors.backgroundElement }]}>
-              <Label>{option === 'normal' ? 'Normal' : 'Blur (Experimental)'}</Label>
-              <Radio />
-            </RadioGroup.Item>
-          ))}
-        </RadioGroup>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Appearance</Text>
-        <Text style={[styles.description, { color: colors.textSecondary }]}>Choose how Rezen looks.</Text>
-        <RadioGroup
-          value={themeMode}
-          onValueChange={(value) => {
-            if (value === 'system' || value === 'light' || value === 'dark') setThemeMode(value);
-          }}
-          style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {(['system', 'light', 'dark'] as const).map((mode, index) => (
-            <RadioGroup.Item
-              key={mode}
-              value={mode}
-              style={[styles.option, { borderBottomColor: colors.border }, index === 2 && styles.lastOption, themeMode === mode && { backgroundColor: colors.backgroundElement }]}>
-              <Label>{mode[0].toUpperCase() + mode.slice(1)}</Label>
-              <Radio />
-            </RadioGroup.Item>
-          ))}
-        </RadioGroup>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Getting started</Text>
-        <Button
-          variant="secondary"
-          onPress={() => router.push('/onboarding' as never)}
-          style={styles.gradientButton}>
-          <Button.Label style={{ color: colors.text }}>Show onboarding</Button.Label>
-          <ArrowRight size={17} color={colors.textSecondary} strokeWidth={2} />
-        </Button>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>About</Text>
-        <View style={[styles.aboutPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={styles.versionRow}>
-            <Text style={[styles.aboutLabel, { color: colors.text }]}>Rezen Browser</Text>
-            <Text style={[styles.versionText, { color: colors.textSecondary }]}>Version {appConfig.expo.version}</Text>
-          </View>
-          <Button
-            variant="ghost"
-            size="md"
-            onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/blob/main/README.md`); }}
-            style={[styles.aboutButton, { borderTopColor: colors.border }]}>
-            <BookOpen size={17} color={colors.textSecondary} />
-            <Button.Label style={{ color: colors.text }}>About Rezen</Button.Label>
-            <ArrowRight size={16} color={colors.textSecondary} />
-          </Button>
-          <Button
-            variant="ghost"
-            size="md"
-            onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/issues/new`); }}
-            style={[styles.aboutButton, { borderTopColor: colors.border }]}>
-            <MessageCircle size={17} color={colors.textSecondary} />
-            <Button.Label style={{ color: colors.text }}>Send feedback</Button.Label>
-            <ArrowRight size={16} color={colors.textSecondary} />
-          </Button>
-        </View>
-      </View>
-      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 22 },
-  header: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  scrollTarget: { flex: 1 },
+  header: { position: 'absolute', top: 0, left: -22, right: -22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22 },
+  headerBlur: { position: 'absolute', top: 0, left: -22, right: -22 },
   backButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   headerBalance: { width: 42 },
   sectionsScroll: { flex: 1 },

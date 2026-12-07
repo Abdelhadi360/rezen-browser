@@ -14,8 +14,11 @@
 - Added persistent System, Light, and Dark appearance options, with System selected by default.
 - Updated browser chrome, tab overview, settings, and browser panels to follow the selected appearance.
 - Kept the panel Blur option marked Experimental while extending blur styling to additional browser popovers.
+- Made Settings edge-to-edge through the system navigation area, with a solid header in Normal mode and a blurred header in Blur mode.
 - Added app version, About, and GitHub feedback links to Settings.
 
 ### New tab
-- Added a long-press background editor with solid colors, mesh gradients, and adjustable Skia grain.
-- Added HeroUI buttons for recent tabs, new search, and Settings, with refined circular side buttons and a taller plus button.
+- Extracted the long-press background editor into a dedicated component.
+- Added a dotted, draggable color picker with one to three linked color points that control the mesh gradient; picker position is retained when reopening the editor, and mesh settings persist across sessions.
+- Combined the reduced solid-color and mesh quick picks into one unlabeled row, with solid colors first, and retained adjustable Skia grain.
+- Refined the recent tabs, new search, and Settings controls, including compact side buttons and a wider pill-shaped new-search button.
