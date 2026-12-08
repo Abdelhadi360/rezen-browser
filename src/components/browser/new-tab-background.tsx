@@ -4,9 +4,9 @@ import { BlurView } from 'expo-blur';
 import { Button, Popover, type PopoverTriggerRef } from 'heroui-native';
 import { Minus, Plus } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useSharedValue } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MeshGradientView } from '../../../modules/mesh-gradient/src';
@@ -23,6 +23,11 @@ const GRADIENT_POINTS = [
 const BACKGROUND_KEY = 'thermal.browser.new-tab-background.v1';
 const SOLID_SWATCHES = ['#F7F7F2', '#EDB8C2', '#EB8E64', '#48BBA7', '#6688C7'];
 const MESH_SWATCHES = ['#F3C44F', '#A7C85C', '#756C91', '#A86F88', '#343B42'];
+const GRAIN_DIAL_SIZE = 120;
+const GRAIN_DIAL_CENTER = GRAIN_DIAL_SIZE / 2;
+const GRAIN_DIAL_STEPS = 12;
+const GRAIN_DOT_ORBIT = 46;
+const GRAIN_HANDLE_CENTER_RADIUS = GRAIN_DOT_ORBIT - 14;
 const NOISE_EFFECT = Skia.RuntimeEffect.Make(`
 uniform float amount;
 half4 main(float2 position) {
@@ -90,9 +95,15 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
   const [backgroundReady, setBackgroundReady] = useState(false);
   const [popoverAnchor, setPopoverAnchor] = useState({ x: width / 2, y: height / 3 });
   const popoverTriggerRef = useRef<PopoverTriggerRef>(null);
+  const pickerPopoverWidth = Math.min(280, width - 28);
   const selectedBackgroundColor = backgroundColor ?? (colorScheme === 'dark' ? '#24272B' : '#F7F7F2');
   const noiseProgress = useSharedValue(0);
   const lastNoiseAngle = useSharedValue(0);
+  const noiseStep = useSharedValue(0);
+  const noiseHandleScale = useSharedValue(1);
+  const noiseHandleStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: noiseHandleScale.value }],
+  }));
 
   const handleColorWheelChange = useCallback((pickedColors: string[]) => {
     if (!pickedColors.length) return;
@@ -155,10 +166,21 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
       // eslint-disable-next-line react-hooks/immutability
       noiseProgress.value = noiseAmount;
       // eslint-disable-next-line react-hooks/immutability
-      lastNoiseAngle.value = Math.atan2(event.y - 56, event.x - 56);
+      noiseStep.value = Math.round(noiseAmount * GRAIN_DIAL_STEPS) / GRAIN_DIAL_STEPS;
+      // eslint-disable-next-line react-hooks/immutability
+      lastNoiseAngle.value = Math.atan2(event.y - GRAIN_DIAL_CENTER, event.x - GRAIN_DIAL_CENTER);
+      const handleAngle = noiseAmount * Math.PI * 2 - Math.PI / 2;
+      const handleX = GRAIN_DIAL_CENTER + Math.cos(handleAngle) * GRAIN_HANDLE_CENTER_RADIUS;
+      const handleY = GRAIN_DIAL_CENTER + Math.sin(handleAngle) * GRAIN_HANDLE_CENTER_RADIUS;
+      const handleDeltaX = event.x - handleX;
+      const handleDeltaY = event.y - handleY;
+      if (handleDeltaX * handleDeltaX + handleDeltaY * handleDeltaY < 400) {
+        // eslint-disable-next-line react-hooks/immutability
+        noiseHandleScale.value = withTiming(1.2, { duration: 100 });
+      }
     })
     .onUpdate((event) => {
-      const angle = Math.atan2(event.y - 56, event.x - 56);
+      const angle = Math.atan2(event.y - GRAIN_DIAL_CENTER, event.x - GRAIN_DIAL_CENTER);
       let delta = angle - lastNoiseAngle.value;
       if (delta > Math.PI) delta -= Math.PI * 2;
       if (delta < -Math.PI) delta += Math.PI * 2;
@@ -166,11 +188,20 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
       lastNoiseAngle.value = angle;
       // eslint-disable-next-line react-hooks/immutability
       noiseProgress.value = Math.max(0, Math.min(1, noiseProgress.value + delta / (Math.PI * 2)));
-      runOnJS(setNoiseAmount)(noiseProgress.value);
+      const snappedProgress = Math.round(noiseProgress.value * GRAIN_DIAL_STEPS) / GRAIN_DIAL_STEPS;
+      if (snappedProgress !== noiseStep.value) {
+        // eslint-disable-next-line react-hooks/immutability
+        noiseStep.value = snappedProgress;
+        runOnJS(setNoiseAmount)(snappedProgress);
+      }
+    })
+    .onFinalize(() => {
+      // eslint-disable-next-line react-hooks/immutability
+      noiseHandleScale.value = withSpring(1, { damping: 14, stiffness: 260 });
     });
 
   const backgroundLongPressGesture = Gesture.LongPress()
-    .minDuration(450)
+    .minDuration(380)
     .maxDistance(24)
     .shouldCancelWhenOutside(true)
     .simultaneousWithExternalGesture(homePinchGesture)
@@ -221,9 +252,15 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
               align="center"
               offset={8}
               avoidCollisions
-              width={Math.min(340, width - 28)}
+              width={pickerPopoverWidth}
               background={null}
-              style={{ ...styles.pickerPanel, backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated, borderColor: colors.border }}>
+              style={{
+                ...styles.pickerPanel,
+                overflow: useBlur ? 'hidden' : 'visible',
+                borderWidth: useBlur ? 0 : 1,
+                backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated,
+                borderColor: useBlur ? 'transparent' : colors.border,
+              }}>
               {useBlur ? (
                 <BlurView
                   blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
@@ -231,13 +268,15 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
                   intensity={72}
                   tint={colorScheme === 'dark' ? 'dark' : 'light'}
                   pointerEvents="none"
-                  style={StyleSheet.absoluteFill}
+                  style={[StyleSheet.absoluteFill, styles.pickerBlur]}
                 />
               ) : null}
               <ColorPicker
-                size={Math.min(260, width - 72)}
+                size={Math.min(260, pickerPopoverWidth - 10)}
                 padding={20}
                 bulletRadius={24}
+                colorScheme={colorScheme}
+                translucentSurface={useBlur}
                 showDotPattern
                 numPoints={meshPointCount}
                 emitInitialColorChange={false}
@@ -307,21 +346,17 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
               </ScrollView>
 
               <View style={styles.noiseSection}>
-                <View style={styles.noiseCopy}>
-                  <Text style={[styles.sectionLabel, { color: colors.text }]}>Grain</Text>
-                  <Text style={[styles.noiseValue, { color: colors.textSecondary }]}>{Math.round(noiseAmount * 100)}%</Text>
-                </View>
                 <GestureDetector gesture={noiseGesture}>
                   <View accessibilityRole="adjustable" accessibilityLabel="Grain intensity dial" style={styles.noiseDial}>
-                    {Array.from({ length: 16 }, (_, index) => {
-                      const angle = (index / 16) * Math.PI * 2 - Math.PI / 2;
-                      return <View key={index} style={[styles.noiseDot, { left: 52 + Math.cos(angle) * 44 - 3.5, top: 52 + Math.sin(angle) * 44 - 3.5 }]} />;
+                    {Array.from({ length: GRAIN_DIAL_STEPS }, (_, index) => {
+                      const angle = (index / GRAIN_DIAL_STEPS) * Math.PI * 2 - Math.PI / 2;
+                      return <View key={index} style={[styles.noiseDot, { left: GRAIN_DIAL_CENTER + Math.cos(angle) * GRAIN_DOT_ORBIT - 3.5, top: GRAIN_DIAL_CENTER + Math.sin(angle) * GRAIN_DOT_ORBIT - 3.5 }]} />;
                     })}
                     <View style={styles.noiseDialCenter} />
                     <View
                       pointerEvents="none"
                       style={[styles.noiseNeedleOrbit, { transform: [{ rotate: `${noiseAmount * 360}deg` }] }] }>
-                      <View style={styles.noiseNeedle} />
+                      <Animated.View style={[styles.noiseNeedle, noiseHandleStyle]} />
                     </View>
                   </View>
                 </GestureDetector>
@@ -337,7 +372,8 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
 const styles = StyleSheet.create({
   homeScreen: { flex: 1, overflow: 'hidden', backgroundColor: '#F7F7F2' },
   popoverAnchor: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-  pickerPanel: { padding: 18, borderRadius: 18, backgroundColor: '#F4F3F0', borderWidth: 1, borderColor: 'rgba(35, 37, 42, 0.12)' },
+  pickerPanel: { padding: 18, paddingTop: 10, paddingHorizontal: 4, borderRadius: 18, backgroundColor: '#F4F3F0', borderWidth: 1, borderColor: 'rgba(35, 37, 42, 0.12)' },
+  pickerBlur: { borderRadius: 18 },
   sectionLabel: { fontSize: 14, fontWeight: '600' },
   colorPointControls: { height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 2, marginBottom: 8 },
   pointControlButton: { width: 30, height: 30, minHeight: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 8 },
@@ -346,12 +382,10 @@ const styles = StyleSheet.create({
   swatchRingSelected: { borderColor: '#FFFFFF', shadowColor: '#303238', shadowOpacity: 0.22, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   swatch: { width: 28, height: 28, overflow: 'hidden', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(30, 32, 36, 0.12)' },
   meshSwatch: { backgroundColor: 'transparent' },
-  noiseSection: { minHeight: 138, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 1 },
-  noiseCopy: { alignSelf: 'flex-start', paddingTop: 12 },
-  noiseValue: { marginTop: 5, fontSize: 13, fontVariant: ['tabular-nums'] },
-  noiseDial: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center' },
+  noiseSection: { minHeight: 138, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 1 },
+  noiseDial: { width: GRAIN_DIAL_SIZE, height: GRAIN_DIAL_SIZE, position: 'relative' },
   noiseDot: { position: 'absolute', width: 7, height: 7, borderRadius: 4, backgroundColor: '#BEC0C3' },
-  noiseDialCenter: { width: 68, height: 68, borderRadius: 34, borderWidth: 1.5, borderColor: '#C8C9CC' },
-  noiseNeedleOrbit: { position: 'absolute', left: 56, top: 56, width: 0, height: 0 },
-  noiseNeedle: { position: 'absolute', left: -2.5, top: -51, width: 5, height: 18, borderRadius: 3, backgroundColor: '#FFFFFF' },
+  noiseDialCenter: { position: 'absolute', left: GRAIN_DIAL_CENTER - 36, top: GRAIN_DIAL_CENTER - 36, width: 72, height: 72, borderRadius: 36, borderWidth: 1.5, borderColor: '#C8C9CC' },
+  noiseNeedleOrbit: { position: 'absolute', left: GRAIN_DIAL_CENTER, top: GRAIN_DIAL_CENTER, width: 0, height: 0 },
+  noiseNeedle: { position: 'absolute', left: -5, top: -48, width: 10, height: 28, borderRadius: 5, backgroundColor: '#FFFFFF' },
 });
