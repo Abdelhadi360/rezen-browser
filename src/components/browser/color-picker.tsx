@@ -221,7 +221,7 @@ export const ColorPicker = memo(function ColorPicker({
 
   return (
     <GestureDetector gesture={dragGesture}>
-      <View accessibilityRole="adjustable" accessibilityLabel="Color picker" style={[styles.container, { width: size, height: size, backgroundColor: surfaceColor }]}>
+      <View testID="color-picker-view" accessibilityRole="adjustable" accessibilityLabel="Color picker view" style={[styles.container, { width: size, height: size, backgroundColor: surfaceColor }]}>
         {showDotPattern && DOT_PATTERN_EFFECT ? (
           <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wheel, styles.transparentCanvas]}>
             <Rect x={0} y={0} width={size} height={size}>
