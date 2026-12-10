@@ -9,6 +9,7 @@ export type ColorPickerPosition = { angle: number; radius: number };
 type ColorPickerProps = {
   size?: number;
   padding?: number;
+  borderRadius?: number;
   bulletRadius?: number;
   spreadFactor?: number;
   minSpread?: number;
@@ -60,13 +61,18 @@ const DOT_PATTERN_EFFECT = Skia.RuntimeEffect.Make(`
 uniform float spacing;
 uniform float dotRadius;
 uniform float isDark;
+uniform float surfaceOpacity;
 
 half4 main(float2 position) {
   float2 localPosition = mod(position, float2(spacing, spacing)) - float2(spacing * 0.5);
   float distance = length(localPosition);
   float alpha = 1.0 - smoothstep(dotRadius - 0.5, dotRadius + 0.5, distance);
   float3 color = mix(float3(0.16, 0.19, 0.22), float3(0.86, 0.89, 0.92), isDark);
-  return half4(color, alpha * 0.3);
+  if (isDark > 0.5) {
+    float3 surfaceColor = float3(46.0, 49.0, 53.0) / 255.0;
+    return half4(mix(surfaceColor, color, alpha * 0.24), surfaceOpacity);
+  }
+  return half4(color, alpha * 0.24);
 }
 `);
 
@@ -100,6 +106,7 @@ function hslToRgbString(hue: number, lightness: number) {
 export const ColorPicker = memo(function ColorPicker({
   size = 280,
   padding = 20,
+  borderRadius = 18,
   bulletRadius = 24,
   spreadFactor = 0.4,
   minSpread = Math.PI / 1.5,
@@ -117,9 +124,11 @@ export const ColorPicker = memo(function ColorPicker({
   onPositionChange,
 }: ColorPickerProps) {
   const wheelRadius = size / 2 - padding;
-  const surfaceColor = translucentSurface
-    ? colorScheme === 'dark' ? 'rgba(0, 0, 0, 0.18)' : 'rgba(255, 255, 255, 0.18)'
-    : colorScheme === 'dark' ? '#000000' : '#F0F4F8';
+  const surfaceColor = colorScheme === 'dark'
+    ? translucentSurface
+      ? showDotPattern ? 'transparent' : 'rgba(46, 49, 53, 0.38)'
+      : '#2E3135'
+    : translucentSurface ? 'rgba(255, 255, 255, 0.01)' : '#F0F4F8';
   const angle = useSharedValue(initialPosition?.angle ?? -Math.PI / 2);
   const radius = useSharedValue(wheelRadius * (initialPosition?.radius ?? 0.7));
   const lastColorUpdate = useSharedValue(0);
@@ -221,9 +230,9 @@ export const ColorPicker = memo(function ColorPicker({
 
   return (
     <GestureDetector gesture={dragGesture}>
-      <View testID="color-picker-view" accessibilityRole="adjustable" accessibilityLabel="Color picker view" style={[styles.container, { width: size, height: size, backgroundColor: surfaceColor }]}>
+      <View testID="color-picker-view" accessibilityRole="adjustable" accessibilityLabel="Color picker view" style={[styles.container, { width: size, height: size, borderRadius, backgroundColor: surfaceColor }]}>
         {showDotPattern && DOT_PATTERN_EFFECT ? (
-          <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wheel, styles.transparentCanvas]}>
+          <Canvas opaque={false} android={{ surfaceType: 'TextureView' }} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wheel, styles.transparentCanvas]}>
             <Rect x={0} y={0} width={size} height={size}>
               <Shader
                 source={DOT_PATTERN_EFFECT}
@@ -231,13 +240,14 @@ export const ColorPicker = memo(function ColorPicker({
                   spacing: 10,
                   dotRadius: 1.5,
                   isDark: colorScheme === 'dark' ? 1 : 0,
+                  surfaceOpacity: translucentSurface ? 0.38 : 1,
                 }}
               />
             </Rect>
           </Canvas>
         ) : null}
         {showColorWheel && COLOR_WHEEL_EFFECT ? (
-          <Canvas pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wheel, styles.transparentCanvas]}>
+          <Canvas opaque={false} android={{ surfaceType: 'TextureView' }} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wheel, styles.transparentCanvas]}>
             <Rect x={0} y={0} width={size} height={size}>
               <Shader
                 source={COLOR_WHEEL_EFFECT}
@@ -276,7 +286,7 @@ export const ColorPicker = memo(function ColorPicker({
 });
 
 const styles = StyleSheet.create({
-  container: { alignSelf: 'center', position: 'relative', overflow: 'hidden', borderRadius: 18, backgroundColor: '#F0F4F8' },
+  container: { alignSelf: 'center', position: 'relative', overflow: 'hidden', backgroundColor: '#F0F4F8' },
   wheel: { borderRadius: 999 },
   transparentCanvas: { backgroundColor: 'transparent' },
   primaryMarker: { position: 'absolute', borderRadius: 999, borderWidth: 3, borderColor: 'rgba(255,255,255,0.92)' },

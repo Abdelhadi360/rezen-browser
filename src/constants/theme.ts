@@ -35,6 +35,26 @@ export const Colors = {
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 export type ThemeColors = { [Key in keyof typeof Colors.light]: string };
 
+export function resolveAppThemeTint(color: string | null, colorScheme: 'light' | 'dark') {
+  if (!color) return null;
+  if (colorScheme === 'light') return color;
+  const value = Number.parseInt(color.slice(1), 16);
+  const channel = (shift: number) => Math.round(((value >> shift) & 255) * 0.86).toString(16).padStart(2, '0');
+  return `#${channel(16)}${channel(8)}${channel(0)}`;
+}
+
+export function tintThemeColor(baseColor: string, tintColor: string | null, amount = 0.1) {
+  if (!tintColor) return baseColor;
+  const base = Number.parseInt(baseColor.slice(1), 16);
+  const tint = Number.parseInt(tintColor.slice(1), 16);
+  const channel = (shift: number) => {
+    const source = (base >> shift) & 255;
+    const target = (tint >> shift) & 255;
+    return Math.round(source + (target - source) * amount).toString(16).padStart(2, '0');
+  };
+  return `#${channel(16)}${channel(8)}${channel(0)}`;
+}
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */

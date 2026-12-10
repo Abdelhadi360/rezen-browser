@@ -173,6 +173,7 @@ export function PageAddressBar({
               <WebsiteColorControls
                 target={colorTarget}
                 color={colorValue}
+                translucent={useBlur}
                 onTargetChange={onColorTargetChange}
                 onColorChange={onColorChange}
                 onReset={onColorReset}

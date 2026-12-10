@@ -3,14 +3,14 @@ import { Canvas, Rect, Shader, Skia } from '@shopify/react-native-skia';
 import { BlurView } from 'expo-blur';
 import { Button, Popover, type PopoverTriggerRef } from 'heroui-native';
 import { Minus, Plus } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MeshGradientView } from '../../../modules/mesh-gradient/src';
-import { Colors } from '../../constants/theme';
+import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { ColorPicker, type ColorPickerPosition } from './color-picker';
 
@@ -82,8 +82,14 @@ function makeMeshColors(color: string, darkDefault = false, anchors?: string[]) 
 export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef, children }: NewTabBackgroundProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const { appearance, colorScheme } = useSheetAppearance();
-  const colors = Colors[colorScheme];
+  const { appearance, colorScheme, appThemeColor, appGrainAmount, applyAppTheme, clearAppTheme } = useSheetAppearance();
+  const baseColors = Colors[colorScheme];
+  const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
+  const colors = {
+    ...baseColors,
+    surfaceElevated: tintThemeColor(baseColors.surfaceElevated, appTint, 0.32),
+    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, 0.34),
+  };
   const useBlur = appearance === 'blur';
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [backgroundColor, setBackgroundColor] = useState<string | null>(null);
@@ -97,6 +103,8 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
   const popoverTriggerRef = useRef<PopoverTriggerRef>(null);
   const pickerPopoverWidth = Math.min(280, width - 28);
   const selectedBackgroundColor = backgroundColor ?? (colorScheme === 'dark' ? '#24272B' : '#F7F7F2');
+  const pickerThemeColor = meshAnchors?.[1] ?? selectedBackgroundColor;
+  const isPickerThemeApplied = appThemeColor !== null;
   const noiseProgress = useSharedValue(0);
   const lastNoiseAngle = useSharedValue(0);
   const noiseStep = useSharedValue(0);
@@ -105,16 +113,16 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
     transform: [{ scaleX: noiseHandleScale.value }],
   }));
 
-  const handleColorWheelChange = useCallback((pickedColors: string[]) => {
+  const handleColorWheelChange = (pickedColors: string[]) => {
     if (!pickedColors.length) return;
     setMeshAnchors(pickedColors);
     setBackgroundColor(pickedColors.length > 1 ? pickedColors[1] : pickedColors[0]);
     setBackgroundMode('mesh');
-  }, []);
+  };
 
-  const handlePickerPositionChange = useCallback((position: ColorPickerPosition) => {
+  const handlePickerPositionChange = (position: ColorPickerPosition) => {
     setPickerPosition(position);
-  }, []);
+  };
 
   function openPickerAt(x: number, y: number) {
     setPopoverAnchor({
@@ -224,7 +232,7 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
             smoothsColors
           />
         )}
-        {noiseAmount > 0 && NOISE_EFFECT ? (
+        {noiseAmount > 0 && noiseAmount !== appGrainAmount && NOISE_EFFECT ? (
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Canvas style={StyleSheet.absoluteFill}>
               <Rect x={0} y={0} width={width} height={height}>
@@ -256,10 +264,10 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
               background={null}
               style={{
                 ...styles.pickerPanel,
-                overflow: useBlur ? 'hidden' : 'visible',
-                borderWidth: useBlur ? 0 : 1,
-                backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated,
-                borderColor: useBlur ? 'transparent' : colors.border,
+                overflow: useBlur || isPickerThemeApplied ? 'hidden' : 'visible',
+                borderWidth: 1,
+                backgroundColor: useBlur ? 'transparent' : isPickerThemeApplied ? appThemeColor : colors.surfaceElevated,
+                borderColor: useBlur ? 'transparent' : tintThemeColor(colors.border, appTint, 0.3),
               }}>
               {useBlur ? (
                 <BlurView
@@ -271,9 +279,20 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
                   style={[StyleSheet.absoluteFill, styles.pickerBlur]}
                 />
               ) : null}
+              {useBlur && isPickerThemeApplied && appThemeColor ? (
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.pickerThemeSurface, { backgroundColor: appThemeColor }]} />
+              ) : null}
+              {isPickerThemeApplied && appGrainAmount > 0 && NOISE_EFFECT ? (
+                <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
+                  <Rect x={0} y={0} width={pickerPopoverWidth} height={height}>
+                    <Shader source={NOISE_EFFECT} uniforms={{ amount: appGrainAmount }} />
+                  </Rect>
+                </Canvas>
+              ) : null}
               <ColorPicker
-                size={Math.min(260, pickerPopoverWidth - 10)}
+                size={Math.min(260, pickerPopoverWidth - 18)}
                 padding={20}
+                borderRadius={15}
                 bulletRadius={24}
                 colorScheme={colorScheme}
                 translucentSurface={useBlur}
@@ -346,6 +365,15 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
               </ScrollView>
 
               <View style={styles.noiseSection}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  isIconOnly
+                  accessibilityLabel={isPickerThemeApplied ? 'Remove app theme tint and grain' : 'Apply picker color and grain as the app theme'}
+                  accessibilityState={{ selected: isPickerThemeApplied }}
+                  onPress={() => isPickerThemeApplied ? clearAppTheme() : applyAppTheme(pickerThemeColor, noiseAmount)}
+                  style={[styles.applyThemeButton, { backgroundColor: isPickerThemeApplied ? '#FFFFFF' : pickerThemeColor }]}>
+                </Button>
                 <GestureDetector gesture={noiseGesture}>
                   <View accessibilityRole="adjustable" accessibilityLabel="Grain intensity dial" style={styles.noiseDial}>
                     {Array.from({ length: GRAIN_DIAL_STEPS }, (_, index) => {
@@ -372,8 +400,8 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
 const styles = StyleSheet.create({
   homeScreen: { flex: 1, overflow: 'hidden', backgroundColor: '#F7F7F2' },
   popoverAnchor: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-  pickerPanel: { padding: 18, paddingTop: 10, paddingHorizontal: 4, borderRadius: 18, backgroundColor: '#F4F3F0', borderWidth: 1, borderColor: 'rgba(35, 37, 42, 0.12)' },
-  pickerBlur: { borderRadius: 18 },
+  pickerPanel: { padding: 8, borderRadius: 24, backgroundColor: '#F4F3F0', borderWidth: 1, borderColor: 'rgba(35, 37, 42, 0.12)' },
+  pickerBlur: { borderRadius: 24 },
   sectionLabel: { fontSize: 14, fontWeight: '600' },
   colorPointControls: { height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 2, marginBottom: 8 },
   pointControlButton: { width: 30, height: 30, minHeight: 30, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 8 },
@@ -382,7 +410,9 @@ const styles = StyleSheet.create({
   swatchRingSelected: { borderColor: '#FFFFFF', shadowColor: '#303238', shadowOpacity: 0.22, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
   swatch: { width: 28, height: 28, overflow: 'hidden', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(30, 32, 36, 0.12)' },
   meshSwatch: { backgroundColor: 'transparent' },
-  noiseSection: { minHeight: 138, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 1 },
+  noiseSection: { minHeight: 138, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 1 },
+  pickerThemeSurface: { borderRadius: 24 },
+  applyThemeButton: { width: 88, height: 88, minHeight: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0 },
   noiseDial: { width: GRAIN_DIAL_SIZE, height: GRAIN_DIAL_SIZE, position: 'relative' },
   noiseDot: { position: 'absolute', width: 7, height: 7, borderRadius: 4, backgroundColor: '#BEC0C3' },
   noiseDialCenter: { position: 'absolute', left: GRAIN_DIAL_CENTER - 36, top: GRAIN_DIAL_CENTER - 36, width: 72, height: 72, borderRadius: 36, borderWidth: 1.5, borderColor: '#C8C9CC' },

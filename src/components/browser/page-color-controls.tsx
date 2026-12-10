@@ -1,7 +1,7 @@
 import { Button } from 'heroui-native';
 import { useRef } from 'react';
 import { PanResponder, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { Colors, type ThemeColors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
@@ -17,12 +17,14 @@ export type WebsiteColorTarget = 'background' | 'text';
 export function WebsiteColorControls({
   target,
   color,
+  translucent = false,
   onTargetChange,
   onColorChange,
   onReset,
 }: {
   target: WebsiteColorTarget;
   color: string;
+  translucent?: boolean;
   onTargetChange: (target: WebsiteColorTarget) => void;
   onColorChange: (color: string) => void;
   onReset: () => void;
@@ -39,7 +41,7 @@ export function WebsiteColorControls({
           <Button.Label>Text</Button.Label>
         </Button>
       </View>
-      <ColorPickerSquare color={color} onChange={onColorChange} colors={colors} />
+      <ColorPickerSquare color={color} onChange={onColorChange} colors={colors} colorScheme={colorScheme} translucent={translucent} />
       <Button variant="ghost" size="sm" onPress={onReset} style={styles.resetButton}>
         <BrowserGlyph name="undo" size={17} color={colors.textSecondary} />
         <Button.Label>Reset to default</Button.Label>
@@ -48,7 +50,7 @@ export function WebsiteColorControls({
   );
 }
 
-function ColorPickerSquare({ color, onChange, colors }: { color: string; onChange: (color: string) => void; colors: ThemeColors }) {
+function ColorPickerSquare({ color, onChange, colors, colorScheme, translucent }: { color: string; onChange: (color: string) => void; colors: ThemeColors; colorScheme: 'light' | 'dark'; translucent: boolean }) {
   const { width: screenWidth } = useWindowDimensions();
   const pickerWidth = Math.min(screenWidth - 48, 390);
   const pickerHeight = Math.max(220, Math.min(300, pickerWidth * 0.78));
@@ -91,6 +93,11 @@ function ColorPickerSquare({ color, onChange, colors }: { color: string; onChang
   })).current;
   const hexColor = normalizeHex(color);
   const hueColor = hsvToHex(hsv.hue, 1, 1);
+  const layerOpacity = translucent ? 0.55 : 1;
+  const pickerSurface = colorScheme === 'dark' ? colors.backgroundSelected : colors.surfaceElevated;
+  const pickerSurfaceColor = translucent
+    ? colorScheme === 'dark' ? 'rgba(46, 49, 53, 0.68)' : 'rgba(248, 248, 246, 0.68)'
+    : pickerSurface;
 
   return (
     <View style={styles.pickerContent}>
@@ -106,7 +113,7 @@ function ColorPickerSquare({ color, onChange, colors }: { color: string; onChang
         accessibilityRole="adjustable"
         accessibilityLabel="Saturation and brightness"
         accessibilityHint="Drag to choose color intensity and brightness"
-        style={[styles.colorPicker, { width: pickerWidth, height: pickerHeight }]}>
+        style={[styles.colorPicker, { width: pickerWidth, height: pickerHeight, backgroundColor: pickerSurfaceColor }]}>
       <Svg width={pickerWidth} height={pickerHeight} pointerEvents="none">
         <Defs>
           <LinearGradient id="color-picker-saturation" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -118,9 +125,11 @@ function ColorPickerSquare({ color, onChange, colors }: { color: string; onChang
             <Stop offset="100%" stopColor="#000000" />
           </LinearGradient>
         </Defs>
-        <Rect width={pickerWidth} height={pickerHeight} rx={18} fill={hueColor} />
-        <Rect width={pickerWidth} height={pickerHeight} rx={18} fill="url(#color-picker-saturation)" />
-        <Rect width={pickerWidth} height={pickerHeight} rx={18} fill="url(#color-picker-brightness)" />
+        <G opacity={layerOpacity}>
+          <Rect width={pickerWidth} height={pickerHeight} rx={18} fill={hueColor} />
+          <Rect width={pickerWidth} height={pickerHeight} rx={18} fill="url(#color-picker-saturation)" />
+          <Rect width={pickerWidth} height={pickerHeight} rx={18} fill="url(#color-picker-brightness)" />
+        </G>
         <Circle cx={marker.x} cy={marker.y} r={10} fill={hexColor} stroke="#FFFFFF" strokeWidth={3} />
       </Svg>
       </View>

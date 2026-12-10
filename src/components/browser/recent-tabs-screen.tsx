@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { Colors } from '../../constants/theme';
+import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { BrowserGlyph } from './browser-icons';
 import type { BrowserTab } from './types';
@@ -42,8 +42,15 @@ export function RecentTabsScreen({
   onCloseAll,
 }: RecentTabsScreenProps) {
   const [centeredIndex, setCenteredIndex] = useState(0);
-  const { colorScheme } = useSheetAppearance();
-  const colors = Colors[colorScheme];
+  const { colorScheme, appThemeColor } = useSheetAppearance();
+  const baseColors = Colors[colorScheme];
+  const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
+  const colors = {
+    ...baseColors,
+    background: tintThemeColor(baseColors.background, appTint, 0.2),
+    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, 0.34),
+    surface: tintThemeColor(baseColors.surface, appTint, 0.3),
+  };
   const itemWidth = Math.min(cardWidth, screenWidth - 40);
   const sideInset = (screenWidth - itemWidth) / 2;
   const stackOverlap = itemWidth * 0.72;
@@ -59,8 +66,8 @@ export function RecentTabsScreen({
             <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{tabs.length} {tabs.length === 1 ? 'window' : 'windows'}</Text>
           </View>
           <View style={styles.actions}>
-            <RecentIconButton label="New tab" icon="plus" onPress={onNewTab} />
-            <RecentIconButton label="Done" icon="close" onPress={onDone} />
+            <RecentIconButton label="New tab" icon="plus" onPress={onNewTab} backgroundColor={colors.surface} />
+            <RecentIconButton label="Done" icon="close" onPress={onDone} backgroundColor={colors.surface} />
           </View>
         </View>
         {tabs.length === 0 ? (
@@ -107,25 +114,25 @@ export function RecentTabsScreen({
             <View style={{ width: sideInset }} />
           </Animated.ScrollView>
         )}
-          <Button
-            variant="secondary"
-            size="sm"
-            accessibilityLabel="Close all tabs"
-            isDisabled={tabs.length === 0}
-            onPress={onCloseAll}
-            style={[styles.closeAllButton, { bottom: bottomInset + 16 }]}>
-            <BrowserGlyph name="close" size={16} color="#626970" />
-            <Button.Label>Close all</Button.Label>
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            accessibilityLabel="New tab"
-            onPress={onNewTab}
-            style={[styles.newTabButton, { bottom: bottomInset + 14 }]}>
-            <BrowserGlyph name="plus" size={18} color="#FFFFFF" />
-            <Button.Label>New tab</Button.Label>
-          </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          accessibilityLabel="Close all tabs"
+          isDisabled={tabs.length === 0}
+          onPress={onCloseAll}
+          style={[styles.closeAllButton, { bottom: bottomInset + 16, backgroundColor: colors.surface }]}>
+          <BrowserGlyph name="close" size={16} color={colors.textSecondary} />
+          <Button.Label>Close all</Button.Label>
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          accessibilityLabel="New tab"
+          onPress={onNewTab}
+          style={[styles.newTabButton, { bottom: bottomInset + 14, backgroundColor: appTint ?? undefined }]}>
+          <BrowserGlyph name="plus" size={18} color="#FFFFFF" />
+          <Button.Label>New tab</Button.Label>
+        </Button>
       </View>
     </View>
   );
@@ -156,8 +163,14 @@ function RecentTabCard({
   onSelect: (tab: BrowserTab) => void;
   onClose: (tabId: string) => void;
 }) {
-  const { colorScheme } = useSheetAppearance();
-  const colors = Colors[colorScheme];
+  const { colorScheme, appThemeColor } = useSheetAppearance();
+  const baseColors = Colors[colorScheme];
+  const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
+  const colors = {
+    ...baseColors,
+    surface: tintThemeColor(baseColors.surface, appTint, 0.3),
+    border: tintThemeColor(baseColors.border, appTint, 0.3),
+  };
   const translateY = useSharedValue(0);
   const opacity = useSharedValue(1);
   const animatedStyle = useAnimatedStyle(() => ({
@@ -168,14 +181,18 @@ function RecentTabCard({
     .activeOffsetY(-10)
     .failOffsetX([-20, 20])
     .onUpdate((event) => {
+      // eslint-disable-next-line react-hooks/immutability
       translateY.value = Math.min(0, event.translationY);
+      // eslint-disable-next-line react-hooks/immutability
       opacity.value = Math.max(0.35, 1 + event.translationY / height);
     })
     .onEnd((event) => {
       if (event.translationY < -72 || event.velocityY < -700) {
+        // eslint-disable-next-line react-hooks/immutability
         translateY.value = withTiming(-height, { duration: 180 }, (finished) => {
           if (finished) runOnJS(onClose)(tab.id);
         });
+        // eslint-disable-next-line react-hooks/immutability
         opacity.value = withTiming(0, { duration: 160 });
       } else {
         translateY.value = withTiming(0, { duration: 160 });
@@ -193,6 +210,8 @@ function RecentTabCard({
           {
             width,
             height,
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
             zIndex: index === centeredIndex
               ? count + 1
               : index > centeredIndex
@@ -208,7 +227,7 @@ function RecentTabCard({
           onPress={() => onSelect(tab)}
           style={[styles.tabPreview, { backgroundColor: safePageColor(tab.pageSurfaceColor ?? '#F3F4F5') }]}>
           {tab.thumbnail ? <Image source={{ uri: tab.thumbnail }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-          <View style={styles.tabTitle}><Text numberOfLines={1} style={[styles.tabTitleText, { color: colors.text }]}>{tab.title}</Text></View>
+          <View style={[styles.tabTitle, { backgroundColor: colors.surface }]}><Text numberOfLines={1} style={[styles.tabTitleText, { color: colors.text }]}>{tab.title}</Text></View>
         </Pressable>
       </Animated.View>
     </GestureDetector>
@@ -219,13 +238,15 @@ function RecentIconButton({
   label,
   icon,
   onPress,
+  backgroundColor,
 }: {
   label: string;
   icon: 'plus' | 'close';
   onPress: () => void;
+  backgroundColor: string;
 }) {
   return (
-    <Button variant="secondary" size="sm" isIconOnly accessibilityLabel={label} onPress={onPress} style={styles.iconButton}>
+    <Button variant="secondary" size="sm" isIconOnly accessibilityLabel={label} onPress={onPress} style={[styles.iconButton, { backgroundColor }]}>
       <BrowserGlyph name={icon} />
     </Button>
   );

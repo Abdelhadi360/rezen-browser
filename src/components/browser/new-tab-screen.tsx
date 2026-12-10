@@ -10,7 +10,7 @@ import type { GestureType } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Colors } from '../../constants/theme';
+import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { NewTabBackground } from './new-tab-background';
 import type { SearchProviderId } from './search-provider-picker';
@@ -59,8 +59,14 @@ export function NewTabScreen({
   onCancelProviderSearch,
 }: NewTabScreenProps) {
   const insets = useSafeAreaInsets();
-  const { appearance, colorScheme } = useSheetAppearance();
-  const colors = Colors[colorScheme];
+  const { appearance, colorScheme, appThemeColor } = useSheetAppearance();
+  const baseColors = Colors[colorScheme];
+  const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
+  const colors = {
+    ...baseColors,
+    surface: tintThemeColor(baseColors.surface, appTint, 0.3),
+    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, 0.34),
+  };
   const useBlur = appearance === 'blur';
   const [isSearchSheetOpen, setIsSearchSheetOpen] = useState(false);
 

@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurTargetView, BlurView } from 'expo-blur';
 import { router } from 'expo-router';
-import { Button, Label, Radio, RadioGroup } from 'heroui-native';
+import { Button, Label, Radio, RadioGroup, Switch } from 'heroui-native';
 import { ArrowRight, BookOpen, ChevronLeft, MessageCircle } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from '../../app.json';
-import { Colors } from '../constants/theme';
+import { Colors, resolveAppThemeTint, tintThemeColor } from '../constants/theme';
 import { useSheetAppearance, type SheetAppearance } from '../hooks/sheet-appearance';
 
 const SEARCH_ENGINE_KEY = 'thermal.browser.search-engine.v1';
@@ -17,8 +17,15 @@ type SearchEngine = (typeof SEARCH_ENGINES)[number];
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { appearance, setAppearance, themeMode, setThemeMode, colorScheme } = useSheetAppearance();
-  const colors = Colors[colorScheme];
+  const { appearance, setAppearance, themeMode, setThemeMode, colorScheme, statusBarVisible, setStatusBarVisible, appThemeColor } = useSheetAppearance();
+  const baseColors = Colors[colorScheme];
+  const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
+  const colors = {
+    ...baseColors,
+    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, 0.34),
+    surface: tintThemeColor(baseColors.surface, appTint, 0.3),
+    surfaceElevated: tintThemeColor(baseColors.surfaceElevated, appTint, 0.32),
+  };
   const [searchEngine, setSearchEngine] = useState<SearchEngine>('Google');
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
 
@@ -104,6 +111,14 @@ export default function SettingsScreen() {
                 </RadioGroup.Item>
               ))}
             </RadioGroup>
+            <View style={styles.statusBarOption}>
+              <Text style={[styles.statusBarLabel, { color: colors.text }]}>Show status bar</Text>
+              <Switch
+                isSelected={statusBarVisible}
+                onSelectedChange={setStatusBarVisible}
+                accessibilityLabel="Show status bar across the app"
+              />
+            </View>
           </View>
 
           <View style={styles.section}>
@@ -185,6 +200,8 @@ const styles = StyleSheet.create({
   options: { overflow: 'hidden', flexDirection: 'column', gap: 0, borderRadius: 17, borderWidth: 1 },
   option: { height: 53, minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   lastOption: { borderBottomWidth: 0 },
+  statusBarOption: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, marginTop: 8 },
+  statusBarLabel: { fontSize: 14, fontWeight: '500' },
   gradientButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderRadius: 10 },
   aboutPanel: { overflow: 'hidden', borderRadius: 17, borderWidth: 1 },
   versionRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16 },
