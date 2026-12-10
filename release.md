@@ -22,3 +22,14 @@
 - Added a dotted, draggable color picker with one to three linked color points that control the mesh gradient; picker position is retained when reopening the editor, and mesh settings persist across sessions.
 - Combined the reduced solid-color and mesh quick picks into one unlabeled row, with solid colors first, and retained adjustable Skia grain.
 - Refined the recent tabs, new search, and Settings controls, including compact side buttons and a wider pill-shaped new-search button.
+
+### Browser interactions
+- Added an About Font sheet that shows available font styles immediately and dismisses text-selection handles while open.
+- Added a Settings action for choosing Rezen as the default Android browser, with platform-specific guidance elsewhere.
+- Changed the address bar to morph quickly between its full bar, domain capsule, and edge orb; the orb fades during page scrolling and returns when scrolling stops.
+- Kept the configured native splash visible until startup storage, onboarding imagery, and the Vollkorn font are ready.
+
+### Performance and appearance
+- Restored full-resolution, high-quality tab preview captures while storing thumbnails as image files instead of base64 tab-state data.
+- Scoped app theme tint and Skia grain to browser-owned backgrounds and controls, leaving webpage content and tab preview images unaffected.
+- Reduced unnecessary Recent Tabs scroll updates and stabilized address-bar animation transitions.

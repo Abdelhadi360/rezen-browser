@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { Button } from 'heroui-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
+import { AppThemeGrain } from './app-theme-grain';
 import { BrowserGlyph } from './browser-icons';
 import type { BrowserTab } from './types';
 
@@ -42,7 +43,8 @@ export function RecentTabsScreen({
   onCloseAll,
 }: RecentTabsScreenProps) {
   const [centeredIndex, setCenteredIndex] = useState(0);
-  const { colorScheme, appThemeColor } = useSheetAppearance();
+  const centeredIndexRef = useRef(0);
+  const { colorScheme, appThemeColor, appGrainAmount } = useSheetAppearance();
   const baseColors = Colors[colorScheme];
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const colors = {
@@ -57,8 +59,16 @@ export function RecentTabsScreen({
   const stackGap = 10;
   const snapInterval = itemWidth - stackOverlap + stackGap;
 
+  function updateCenteredIndex(offset: number) {
+    const nextIndex = Math.round(offset / snapInterval);
+    if (centeredIndexRef.current === nextIndex) return;
+    centeredIndexRef.current = nextIndex;
+    setCenteredIndex(nextIndex);
+  }
+
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <AppThemeGrain amount={appGrainAmount} />
       <View style={styles.sheet}>
         <View style={[styles.header, { paddingTop: topInset + 8 }]}>
           <View>
@@ -87,8 +97,8 @@ export function RecentTabsScreen({
             showsHorizontalScrollIndicator={false}
             showsVerticalScrollIndicator={false}
             bounces={false}
-            onScroll={(event) => setCenteredIndex(Math.round(event.nativeEvent.contentOffset.x / snapInterval))}
-            onMomentumScrollEnd={(event) => setCenteredIndex(Math.round(event.nativeEvent.contentOffset.x / snapInterval))}
+            onScroll={(event) => updateCenteredIndex(event.nativeEvent.contentOffset.x)}
+            onMomentumScrollEnd={(event) => updateCenteredIndex(event.nativeEvent.contentOffset.x)}
             scrollEventThrottle={16}
             decelerationRate="fast"
             snapToInterval={snapInterval}
@@ -121,6 +131,7 @@ export function RecentTabsScreen({
           isDisabled={tabs.length === 0}
           onPress={onCloseAll}
           style={[styles.closeAllButton, { bottom: bottomInset + 16, backgroundColor: colors.surface }]}>
+          <AppThemeGrain amount={appGrainAmount} />
           <BrowserGlyph name="close" size={16} color={colors.textSecondary} />
           <Button.Label>Close all</Button.Label>
         </Button>
@@ -130,6 +141,7 @@ export function RecentTabsScreen({
           accessibilityLabel="New tab"
           onPress={onNewTab}
           style={[styles.newTabButton, { bottom: bottomInset + 14, backgroundColor: appTint ?? undefined }]}>
+          <AppThemeGrain amount={appGrainAmount} />
           <BrowserGlyph name="plus" size={18} color="#FFFFFF" />
           <Button.Label>New tab</Button.Label>
         </Button>
@@ -245,8 +257,10 @@ function RecentIconButton({
   onPress: () => void;
   backgroundColor: string;
 }) {
+  const { appGrainAmount } = useSheetAppearance();
   return (
     <Button variant="secondary" size="sm" isIconOnly accessibilityLabel={label} onPress={onPress} style={[styles.iconButton, { backgroundColor }]}>
+      <AppThemeGrain amount={appGrainAmount} />
       <BrowserGlyph name={icon} />
     </Button>
   );
@@ -266,7 +280,7 @@ const styles = StyleSheet.create({
   title: { color: '#202428', fontSize: 24, fontWeight: '700' },
   subtitle: { marginTop: 3, color: '#777D82', fontSize: 12 },
   actions: { flexDirection: 'row', gap: 6 },
-  iconButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F2F3' },
+  iconButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: '#F1F2F3' },
   stack: { ...StyleSheet.absoluteFill, zIndex: 1 },
   stackContent: { flexDirection: 'row', alignItems: 'center', paddingVertical: 0 },
   tabWindow: { overflow: 'hidden', borderRadius: 24, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E4E6E8', elevation: 4, shadowColor: '#252B31', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.14, shadowRadius: 12 },
@@ -277,6 +291,6 @@ const styles = StyleSheet.create({
   emptyTabsMark: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECEDEF' },
   emptyTabsTitle: { color: '#353A3F', fontSize: 15, fontWeight: '600' },
   emptyTabsButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 5, paddingHorizontal: 16, borderRadius: 21 },
-  closeAllButton: { position: 'absolute', left: 20, zIndex: 5, minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 22 },
-  newTabButton: { position: 'absolute', right: 20, zIndex: 5, minHeight: 44, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 24 },
+  closeAllButton: { position: 'absolute', left: 20, zIndex: 5, minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 13, borderRadius: 22, overflow: 'hidden' },
+  newTabButton: { position: 'absolute', right: 20, zIndex: 5, minHeight: 44, justifyContent: 'center', paddingHorizontal: 17, borderRadius: 24, overflow: 'hidden' },
 });

@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MeshGradientView } from '../../../modules/mesh-gradient/src';
 import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
+import { AppThemeGrain } from './app-theme-grain';
 import { ColorPicker, type ColorPickerPosition } from './color-picker';
 
 const GRADIENT_POINTS = [
@@ -232,6 +233,8 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
             smoothsColors
           />
         )}
+        {appTint ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: appTint, opacity: colorScheme === 'dark' ? 0.18 : 0.16 }]} /> : null}
+        <AppThemeGrain amount={appGrainAmount} />
         {noiseAmount > 0 && noiseAmount !== appGrainAmount && NOISE_EFFECT ? (
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Canvas style={StyleSheet.absoluteFill}>

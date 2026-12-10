@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
+import { AppThemeGrain } from './app-theme-grain';
 import { NewTabBackground } from './new-tab-background';
 import type { SearchProviderId } from './search-provider-picker';
 import { SearchProviderPicker, type SearchProvider } from './search-provider-picker';
@@ -59,7 +60,7 @@ export function NewTabScreen({
   onCancelProviderSearch,
 }: NewTabScreenProps) {
   const insets = useSafeAreaInsets();
-  const { appearance, colorScheme, appThemeColor } = useSheetAppearance();
+  const { appearance, colorScheme, appThemeColor, appGrainAmount } = useSheetAppearance();
   const baseColors = Colors[colorScheme];
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const colors = {
@@ -94,6 +95,7 @@ export function NewTabScreen({
           accessibilityLabel="Open recent tabs"
           onPress={onOpenRecentTabs}
           style={[styles.sideButton, styles.recentTabsButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <AppThemeGrain amount={appGrainAmount} />
           <View pointerEvents="none" style={styles.tabStack}>
             {recentTabs.slice(0, 2).map((tab, index) => (
               <View key={tab.id} style={[styles.tabPreview, index === 0 ? styles.backTabPreview : styles.frontTabPreview, { borderColor: colors.surface, backgroundColor: colors.backgroundElement }]}>
@@ -112,6 +114,7 @@ export function NewTabScreen({
               accessibilityLabel="New search"
               onPress={() => setIsSearchSheetOpen(true)}
               style={[styles.sideButton, styles.newTabButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <AppThemeGrain amount={appGrainAmount} />
               <View style={styles.centeredButtonIcon}>
                 <Plus size={22} color={colors.text} strokeWidth={2.2} />
               </View>
@@ -180,6 +183,7 @@ export function NewTabScreen({
           accessibilityLabel="Settings"
           onPress={() => router.push('/settings')}
           style={[styles.sideButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <AppThemeGrain amount={appGrainAmount} />
           <View style={styles.centeredButtonIcon}>
             <Settings size={23} color={colors.text} strokeWidth={1.7} />
           </View>
@@ -191,14 +195,14 @@ export function NewTabScreen({
 
 const styles = StyleSheet.create({
   bottomBar: { position: 'absolute', left: 20, right: 20, height: 88, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sideButton: { width: 48, height: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 24, borderWidth: 1, shadowOpacity: 0, elevation: 0 },
+  sideButton: { width: 48, height: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 24, borderWidth: 1, overflow: 'hidden', shadowOpacity: 0, elevation: 0 },
   centeredButtonIcon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   recentTabsButton: { overflow: 'hidden' },
   tabStack: { width: 50, height: 58, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   tabPreview: { position: 'absolute', width: 34, height: 46, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderRadius: 9 },
   backTabPreview: { left: 7, top: 5, transform: [{ rotate: '9deg' }] },
   frontTabPreview: { left: 12, top: 10, transform: [{ rotate: '-7deg' }] },
-  newTabButton: { width: 76, height: 48, minHeight: 48, borderRadius: 24 },
+  newTabButton: { width: 76, height: 48, minHeight: 48, borderRadius: 24, overflow: 'hidden' },
   sheetOverlay: { backgroundColor: 'rgba(37, 34, 47, 0.58)' },
   searchField: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderRadius: 34, borderWidth: 1 },
   searchInput: { flex: 1, minWidth: 0, paddingVertical: 10, fontSize: 20, fontWeight: '400' },

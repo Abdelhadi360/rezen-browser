@@ -1,7 +1,8 @@
+import { Canvas, Fill } from '@shopify/react-native-skia';
 import { BlurView } from 'expo-blur';
 import { BottomSheet, Button, type PopoverTriggerRef } from 'heroui-native';
 import type { ComponentRef, RefObject } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Colors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
@@ -14,6 +15,8 @@ import type { BrowserTab } from './types';
 
 type PageAddressBarProps = {
   tab: BrowserTab;
+  isCompact?: boolean;
+  isOrb?: boolean;
   addressValue: string;
   isEditing: boolean;
   isLoading: boolean;
@@ -44,10 +47,14 @@ type PageAddressBarProps = {
   onColorTargetChange: (target: WebsiteColorTarget) => void;
   onColorChange: (color: string) => void;
   onColorReset: () => void;
+  onCollapse?: () => void;
+  onExpand?: () => void;
 };
 
 export function PageAddressBar({
   tab,
+  isCompact = false,
+  isOrb = false,
   addressValue,
   isEditing,
   isLoading,
@@ -78,10 +85,50 @@ export function PageAddressBar({
   onColorTargetChange,
   onColorChange,
   onColorReset,
+  onCollapse,
+  onExpand,
 }: PageAddressBarProps) {
   const { appearance, colorScheme } = useSheetAppearance();
   const colors = Colors[colorScheme];
   const useBlur = appearance === 'blur';
+
+  if (isOrb) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Expand address bar"
+        onPress={onExpand}
+        style={styles.orbTrigger}>
+        <BrowserGlyph name="chevron-right" size={19} color={toolbarTextColor} />
+      </Pressable>
+    );
+  }
+
+  if (isCompact) {
+    const domain = tab.url?.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split(/[/?#]/)[0] || 'New tab';
+    return (
+      <View style={styles.compactAddress}>
+        <Canvas opaque={false} android={{ surfaceType: 'TextureView' }} pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Fill color={pageBarColor} />
+        </Canvas>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Expand address bar"
+          onPress={onExpand}
+          style={({ pressed }) => [styles.compactBody, pressed && styles.compactPressed]}>
+          <Text numberOfLines={1} style={[styles.compactDomain, { color: toolbarTextColor }]}>{domain}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Move address bar to the screen edge"
+          onPress={onCollapse}
+          hitSlop={6}
+          style={({ pressed }) => [styles.compactTrigger, pressed && styles.compactPressed]}>
+          <BrowserGlyph name="chevron-right" size={17} color={toolbarTextColor} />
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.address, { backgroundColor: pageBarColor }]}>
@@ -189,6 +236,12 @@ export function PageAddressBar({
 
 const styles = StyleSheet.create({
   address: { flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, borderRadius: 24, backgroundColor: '#F3F4F5' },
+  compactAddress: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: 0, paddingHorizontal: 0, overflow: 'hidden', borderRadius: 26 },
+  compactBody: { flex: 1, minWidth: 0, height: '100%', justifyContent: 'center', paddingLeft: 12, paddingRight: 3 },
+  compactDomain: { flexShrink: 1, fontSize: 13, fontWeight: '600' },
+  compactTrigger: { width: 40, height: '100%', alignItems: 'center', justifyContent: 'center' },
+  compactPressed: { opacity: 0.62 },
+  orbTrigger: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28 },
   addressInput: { flex: 1, paddingVertical: 8, color: '#292D31', fontSize: 13 },
   overflowTrigger: { width: 28, height: 36, alignItems: 'center', justifyContent: 'center' },
   sheetContent: { flex: 1, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28, gap: 14 },

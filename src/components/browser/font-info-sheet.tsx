@@ -1,7 +1,6 @@
 import { BlurView } from 'expo-blur';
 import { BottomSheet } from 'heroui-native';
 import type { ComponentRef, RefObject } from 'react';
-import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { Colors } from '../../constants/theme';
@@ -29,7 +28,6 @@ export function FontInfoSheet({
   const { appearance, colorScheme } = useSheetAppearance();
   const colors = Colors[colorScheme];
   const useBlur = appearance === 'blur';
-  const [expanded, setExpanded] = useState(false);
 
   const variants = font?.variants.length ? font.variants : [{ weight: font?.weight ?? '400', style: font?.style ?? 'normal' }];
 
@@ -40,7 +38,6 @@ export function FontInfoSheet({
         <BottomSheet.Content
           snapPoints={['52%', '90%']}
           enableDynamicSizing={false}
-          onChange={(index) => setExpanded(index > 0)}
           contentContainerClassName="h-full px-5 pt-4"
           backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : colorScheme === 'dark' ? 'rounded-t-[28px] bg-[#191B1E]' : 'rounded-t-[28px]'}>
           {useBlur ? (
@@ -59,33 +56,26 @@ export function FontInfoSheet({
                 <BottomSheet.Title style={[styles.title, { color: colors.text }]}>About font</BottomSheet.Title>
                 <Text numberOfLines={1} style={[styles.family, { color: colors.textSecondary }]}>{font?.family ?? 'Unknown font'}</Text>
               </View>
-              <BottomSheet.Close />
             </View>
             {font ? (
               <>
                 <Text numberOfLines={2} style={[styles.selectedText, { backgroundColor: colors.backgroundElement, color: colors.text }]}>{font.text}</Text>
-                {expanded ? (
-                  <ScrollView contentContainerStyle={styles.variantList} showsVerticalScrollIndicator={false}>
-                    {variants.map((variant) => {
-                      const weight = normalizeWeight(variant.weight);
-                      const style = variant.style === 'italic' || variant.style === 'oblique' ? 'italic' : 'normal';
-                      return (
-                        <View key={`${variant.weight}-${variant.style}`} style={styles.variantRow}>
-                          <Text style={[styles.variantLabel, { color: colors.textSecondary }]}>{weightLabel(weight)}{style === 'italic' ? ' Italic' : ''}</Text>
-                          <Text
-                            numberOfLines={1}
-                            style={[styles.variantSample, { color: colors.text, fontWeight: weight, fontStyle: style } as TextStyle]}>
-                            {font.text || 'The quick brown fox jumps over the lazy dog'}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </ScrollView>
-                ) : (
-                  <View style={styles.expandHint}>
-                    <Text style={[styles.hintText, { color: colors.textSecondary }]}>Expand to view available styles</Text>
-                  </View>
-                )}
+                <ScrollView style={styles.variantScroll} contentContainerStyle={styles.variantList} showsVerticalScrollIndicator={false}>
+                  {variants.map((variant) => {
+                    const weight = normalizeWeight(variant.weight);
+                    const style = variant.style === 'italic' || variant.style === 'oblique' ? 'italic' : 'normal';
+                    return (
+                      <View key={`${variant.weight}-${variant.style}`} style={styles.variantRow}>
+                        <Text style={[styles.variantLabel, { color: colors.textSecondary }]}>{weightLabel(weight)}{style === 'italic' ? ' Italic' : ''}</Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.variantSample, { color: colors.text, fontWeight: weight, fontStyle: style } as TextStyle]}>
+                          {font.text || 'The quick brown fox jumps over the lazy dog'}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </ScrollView>
               </>
             ) : null}
           </View>
@@ -117,10 +107,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700' },
   family: { fontSize: 13 },
   selectedText: { padding: 14, borderRadius: 12, overflow: 'hidden', fontSize: 16 },
+  variantScroll: { flex: 1 },
   variantList: { gap: 12, paddingBottom: 22 },
   variantRow: { minHeight: 54, gap: 3 },
   variantLabel: { fontSize: 11, fontWeight: '600' },
   variantSample: { fontSize: 17 },
-  expandHint: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  hintText: { fontSize: 13 },
 });

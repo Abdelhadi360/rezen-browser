@@ -22,8 +22,10 @@ import {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
     Easing,
+    interpolate,
     runOnJS,
     useAnimatedStyle,
+    useDerivedValue,
     useSharedValue,
     withSpring,
     withTiming
@@ -32,8 +34,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import WebView, { type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
 
-import { Colors } from '../../constants/theme';
+import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
+import { AppThemeGrain } from './app-theme-grain';
 import { BrowserGlyph } from './browser-icons';
 import { FontInfoSheet, type FontSelectionInfo } from './font-info-sheet';
 import { NewTabScreen } from './new-tab-screen';
@@ -201,6 +204,7 @@ const scrollScript = `
         window.ReactNativeWebView.postMessage('scroll-idle');
       }, 640);
     }, { passive: true });
+    window.__thermalResetScrollState = function() { isScrolling = false; };
     document.addEventListener('touchstart', function(event) {
       if (event.touches.length === 2) {
         var firstTouch = event.touches[0];
@@ -452,8 +456,9 @@ function resolveAddress(input: string, searchEngine: SearchEngine) {
 
 export function BrowserScreen() {
   const insets = useSafeAreaInsets();
-  const { colorScheme } = useSheetAppearance();
+  const { colorScheme, appThemeColor, appGrainAmount } = useSheetAppearance();
   const colors = Colors[colorScheme];
+  const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
   const webViewRef = useRef<WebView<WebViewProps>>(null);
@@ -493,6 +498,9 @@ export function BrowserScreen() {
   const [pageSurfaceColor, setPageSurfaceColor] = useState('#FFFFFF');
   const [keyboardTop, setKeyboardTop] = useState(0);
   const [chromeVisible, setChromeVisible] = useState(true);
+  const [isDockCollapsed, setIsDockCollapsed] = useState(false);
+  const [isDockOrb, setIsDockOrb] = useState(false);
+  const [isPageScrolling, setIsPageScrolling] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const freezeAcknowledgement = useRef<(() => void) | null>(null);
   const isOpeningOverview = useRef(false);
@@ -511,15 +519,24 @@ export function BrowserScreen() {
   const pageLoadAcknowledgement = useRef<(() => void) | null>(null);
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
   const hasPage = Boolean(activeTab?.url);
-  const pageBarTextColor = contrastingText(pageBarColor);
+  const isCompactAddress = isDockCollapsed && !isDockOrb;
+  const compactDockWidth = Math.min(screenWidth - 24, Math.max(112, getDomain(activeTab?.url ?? '').length * 7.2 + 56));
+  const dockMorph = useDerivedValue(() => withTiming(isDockOrb ? 2 : isCompactAddress ? 1 : 0, { duration: 190, easing: Easing.out(Easing.cubic) }), [isDockOrb, isCompactAddress]);
+  const chromePageBarColor = tintThemeColor(pageBarColor, appTint, 0.2);
+  const pageBarTextColor = contrastingText(chromePageBarColor);
   const toolbarTextColor = activeTab?.toolbarTextColor ?? pageBarTextColor;
-  const toolbarBackgroundColor = activeTab?.toolbarBackgroundColor ?? pageSurfaceColor;
+  const toolbarBackgroundColor = tintThemeColor(activeTab?.toolbarBackgroundColor ?? pageSurfaceColor, appTint, 0.2);
   const recentCardScale = Math.max(0.64, Math.min(0.76, (screenHeight - insets.top - insets.bottom - 150) / screenHeight));
   const tabCardWidth = screenWidth * recentCardScale;
   const tabCardHeight = screenHeight * recentCardScale;
   const recentTabs = activeTab
     ? [activeTab, ...tabs.filter((tab) => tab.id !== activeTab.id)]
     : tabs;
+  const dockScale = useDerivedValue(() => withSpring(isDockDragging.value ? 1.035 : 1, { damping: 16, stiffness: 210 }), [isDockDragging]);
+  const dockOpacity = useDerivedValue(() => {
+    const shouldShow = chromeVisible && !isTabOverviewOpen && !(isDockOrb && isPageScrolling);
+    return withTiming(shouldShow ? 1 : 0, { duration: shouldShow ? 170 : 120, easing: Easing.out(Easing.cubic) });
+  }, [chromeVisible, isTabOverviewOpen, isDockOrb, isPageScrolling]);
 
   function handleAddressChange(value: string, anchor: 'home' | 'dock') {
     setAddressDraft(value);
@@ -688,13 +705,20 @@ export function BrowserScreen() {
       const captureView = webViewCaptureRef.current;
       if (!captureView || sequence !== captureSequence.current) return null;
       try {
-        const base64 = await captureRef(captureView, {
+        const captureUri = await captureRef(captureView, {
           format: 'jpg',
           quality: 0.92,
-          result: 'base64',
+          result: 'tmpfile',
         });
-        if (sequence !== captureSequence.current || tabId !== activeTabId) return null;
-        const thumbnail = `data:image/jpeg;base64,${base64}`;
+        const temporaryFile = new File(captureUri);
+        if (sequence !== captureSequence.current || tabId !== activeTabId) {
+          temporaryFile.delete();
+          return null;
+        }
+        const thumbnailFile = new File(Paths.document, `rezen-tab-${tabId}.jpg`);
+        await temporaryFile.copy(thumbnailFile, { overwrite: true });
+        temporaryFile.delete();
+        const thumbnail = thumbnailFile.uri;
         setTabs((current) => current.map((tab) => tab.id === tabId ? { ...tab, thumbnail } : tab));
         return thumbnail;
       } catch {
@@ -832,6 +856,16 @@ export function BrowserScreen() {
     } catch {
       return;
     }
+  }
+
+  function openFontInfo() {
+    setIsFontInfoOpen(true);
+    webViewRef.current?.injectJavaScript('(function(){var selection=window.getSelection();if(selection)selection.removeAllRanges();})();true;');
+  }
+
+  function handleFontInfoOpenChange(isOpen: boolean) {
+    setIsFontInfoOpen(isOpen);
+    if (!isOpen) setFontSelection(null);
   }
 
   async function translateSelectedText(selectedText: string) {
@@ -987,7 +1021,7 @@ export function BrowserScreen() {
               x: payload.x ?? screenWidth / 2,
               y: payload.y ?? screenHeight / 2,
             });
-          } else {
+          } else if (!isFontInfoOpen) {
             setFontSelection(null);
           }
           return;
@@ -1006,9 +1040,12 @@ export function BrowserScreen() {
       }
       return;
     }
-    if (event.nativeEvent.data === 'scrolling') setChromeVisible(false);
+    if (message === 'scrolling') {
+      setIsDockCollapsed(true);
+      setIsPageScrolling(true);
+    }
     if (message === 'scroll-idle') {
-      setChromeVisible(true);
+      setIsPageScrolling(false);
     }
   }
 
@@ -1118,11 +1155,17 @@ export function BrowserScreen() {
       isDockDragging.value = false;
     });
   const dockMotion = useAnimatedStyle(() => ({
-    left: dockX.value,
+    left: interpolate(dockMorph.value, [0, 1, 2], [dockX.value, dockX.value + (Math.min(screenWidth - 24, 420) - compactDockWidth) / 2, screenWidth - 56]),
     top: dockY.value,
-    transform: [{ scale: withSpring(isDockDragging.value ? 1.035 : 1, { damping: 16, stiffness: 210 }) }],
-    opacity: withTiming(chromeVisible && !isTabOverviewOpen ? 1 : 0, { duration: chromeVisible && !isTabOverviewOpen ? 240 : 180 }),
-  }));
+    width: interpolate(dockMorph.value, [0, 1, 2], [Math.min(screenWidth - 24, 420), compactDockWidth, 56]),
+    height: interpolate(dockMorph.value, [0, 1, 2], [60, 52, 56]),
+    minHeight: interpolate(dockMorph.value, [0, 1, 2], [60, 52, 56]),
+    borderRadius: interpolate(dockMorph.value, [0, 1, 2], [32, 26, 28]),
+    paddingHorizontal: interpolate(dockMorph.value, [0, 1, 2], [8, 0, 0]),
+    gap: interpolate(dockMorph.value, [0, 1, 2], [2, 0, 0]),
+    transform: [{ scale: dockScale.value }],
+    opacity: dockOpacity.value,
+  }), [compactDockWidth, screenWidth, chromeVisible, isTabOverviewOpen]);
   const safeAreaScript = `(function(){var inset=${Platform.OS === 'android' ? insets.top : 0};function apply(){if(!document.body)return false;var body=document.body;var current=parseFloat(window.getComputedStyle(body).paddingTop)||0;body.style.paddingTop=Math.max(current,inset)+'px';document.documentElement.style.setProperty('--thermal-safe-area-top',inset+'px');return true;}if(!apply()){var timer=setInterval(function(){if(apply())clearInterval(timer);},250);setTimeout(function(){clearInterval(timer);},3000);}})();true;`;
 
   return (
@@ -1143,6 +1186,9 @@ export function BrowserScreen() {
               onLoadStart={() => {
                 setIsLoading(true);
                 setChromeVisible(true);
+                setIsDockCollapsed(false);
+                setIsDockOrb(false);
+                setIsPageScrolling(false);
               }}
               onLoadEnd={() => {
                 setIsLoading(false);
@@ -1190,7 +1236,7 @@ export function BrowserScreen() {
                         x: screenWidth / 2,
                         y: screenHeight / 2,
                       });
-                  setIsFontInfoOpen(true);
+                  openFontInfo();
                 }
               }}
               javaScriptEnabled
@@ -1239,22 +1285,29 @@ export function BrowserScreen() {
 
       {hasPage && !splitUrl && (
         <Animated.View
-          onLayout={({ nativeEvent }) => setPillSize(nativeEvent.layout)}
-          pointerEvents={chromeVisible && !isTabOverviewOpen ? 'auto' : 'none'}
-          style={[styles.dockPill, { width: Math.min(screenWidth - 24, 420), backgroundColor: toolbarBackgroundColor, borderColor: pageBarColor }, dockMotion]}>
-          <GestureDetector gesture={dockGesture}>
-            <View style={styles.pillGrip}>
-              <BrowserGlyph name="grip" size={18} color={toolbarTextColor} />
-            </View>
-          </GestureDetector>
+          onLayout={({ nativeEvent }) => {
+            if (!isCompactAddress && !isDockOrb) setPillSize(nativeEvent.layout);
+          }}
+          pointerEvents={chromeVisible && !isTabOverviewOpen && !(isDockOrb && isPageScrolling) ? 'auto' : 'none'}
+          style={[styles.dockPill, { backgroundColor: toolbarBackgroundColor, borderColor: chromePageBarColor }, dockMotion]}>
+          <AppThemeGrain amount={appGrainAmount} borderRadius={isDockOrb ? 28 : isCompactAddress ? 26 : 32} />
+          {!isCompactAddress && !isDockOrb ? (
+            <GestureDetector gesture={dockGesture}>
+              <View style={styles.pillGrip}>
+                <BrowserGlyph name="grip" size={18} color={toolbarTextColor} />
+              </View>
+            </GestureDetector>
+          ) : null}
             {activeTab ? (
               <PageAddressBar
                 tab={activeTab}
+                isCompact={isCompactAddress}
+                isOrb={isDockOrb}
                 addressValue={addressDraft}
                 isEditing={isEditingAddress}
                 isLoading={isLoading}
                 toolbarTextColor={toolbarTextColor}
-                pageBarColor={pageBarColor}
+                pageBarColor={chromePageBarColor}
                 canGoBack={canGoBack}
                 canGoForward={canGoForward}
                 selectedProvider={selectedProvider}
@@ -1282,16 +1335,24 @@ export function BrowserScreen() {
                 onColorTargetChange={setActiveColorTarget}
                 onColorChange={(color) => setWebsiteColor(activeColorTarget === 'background' ? 'websiteBackgroundColor' : 'websiteTextColor', color)}
                 onColorReset={() => setWebsiteColor(activeColorTarget === 'background' ? 'websiteBackgroundColor' : 'websiteTextColor', null)}
+                onCollapse={() => setIsDockOrb(true)}
+                onExpand={() => {
+                  setIsDockOrb(false);
+                  setIsDockCollapsed(false);
+                  webViewRef.current?.injectJavaScript('window.__thermalResetScrollState&&window.__thermalResetScrollState();true;');
+                }}
               />
             ) : null}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${tabs.length} tabs`}
-              onPress={() => minimizePageToRecentTabs()}
-              style={({ pressed }) => [styles.pillTabs, pressed && styles.pressed]}>
-              <BrowserGlyph name="panels-top-left" size={17} color={toolbarTextColor} />
-              <Text style={[styles.pillTabCount, { color: toolbarTextColor }]}>{tabs.length}</Text>
-            </Pressable>
+            {!isCompactAddress && !isDockOrb ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${tabs.length} tabs`}
+                onPress={() => minimizePageToRecentTabs()}
+                style={({ pressed }) => [styles.pillTabs, pressed && styles.pressed]}>
+                <BrowserGlyph name="panels-top-left" size={17} color={toolbarTextColor} />
+                <Text style={[styles.pillTabCount, { color: toolbarTextColor }]}>{tabs.length}</Text>
+              </Pressable>
+            ) : null}
         </Animated.View>
       )}
 
@@ -1333,7 +1394,7 @@ export function BrowserScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="Search selected text with Perplexity" onPress={() => { void openSelectionInAssistant('perplexity'); }} style={styles.fontAction}>
             <Text style={styles.fontActionText}>Perplexity</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="About selected font" onPress={() => setIsFontInfoOpen(true)} style={styles.fontAction}>
+          <Pressable accessibilityRole="button" accessibilityLabel="About selected font" onPress={openFontInfo} style={styles.fontAction}>
             <Text style={styles.fontActionText}>About font</Text>
           </Pressable>
         </View>
@@ -1342,7 +1403,7 @@ export function BrowserScreen() {
         font={fontSelection?.font ?? null}
         isOpen={isFontInfoOpen}
         blurTargetRef={blurTargetRef}
-        onOpenChange={setIsFontInfoOpen}
+        onOpenChange={handleFontInfoOpenChange}
       />
       <LinkPreviewOverlay
         uri={previewUrl}
