@@ -25,6 +25,11 @@
       "env": {
         "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a",
         "GRADLE_OPTS": "-Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false"
+      },
+      "developmentClient": false,
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
       }
     }
   },

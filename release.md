@@ -24,6 +24,14 @@
 - Refined the recent tabs, new search, and Settings controls, including compact side buttons and a wider pill-shaped new-search button.
 
 ### Browser interactions
+- Restored pinch-to-recent-tabs gestures on websites while keeping the new-tab page gesture-free.
+- Reworked Recent Tabs into a cleaner card overview with smaller borderless previews, no tab titles or close-all control, and a smooth bottom fade for the remaining new-search button.
+- Made the Recent Tabs plus button directly open the search bottom sheet and made that sheet keyboard-ready from both new-tab and overview surfaces.
+- Added the stacked recent-tabs button to the right side of the website address bar.
+- Rebuilt the three-dots bottom sheet with the address and copy action, page zoom, desktop-site mode, default-browser opening, and navigation controls.
+- Added a right-side nested Site Settings sheet for website appearance controls, with a dedicated back action and no forced close button.
+- Removed the address-bar lens icon and replaced the address-bar tabs control with the compact stacked tabs button.
+- Fixed address-bar loading state cleanup and matched address-bar colors to the themed app surface or current webpage surface.
 - Added an About Font sheet that shows available font styles immediately and dismisses text-selection handles while open.
 - Added a Settings action for choosing Rezen as the default Android browser, with platform-specific guidance elsewhere.
 - Changed the address bar to morph quickly between its full bar, domain capsule, and edge orb; the orb fades during page scrolling and returns when scrolling stops.

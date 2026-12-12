@@ -5,7 +5,7 @@ import { Button, Popover, type PopoverTriggerRef } from 'heroui-native';
 import { Minus, Plus } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Gesture, GestureDetector, type GestureType } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,11 +38,48 @@ half4 main(float2 position) {
 `);
 
 type BackgroundMode = 'solid' | 'mesh';
+type BackgroundSnapshot = {
+  color: string | null;
+  mode: BackgroundMode;
+  noise: number;
+  meshAnchors: string[] | null;
+  meshPointCount: number;
+};
+
+let backgroundSnapshot: BackgroundSnapshot = {
+  color: null,
+  mode: 'mesh',
+  noise: 0,
+  meshAnchors: null,
+  meshPointCount: 3,
+};
+let backgroundSnapshotPromise: Promise<BackgroundSnapshot> | null = null;
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function preloadNewTabBackground() {
+  if (!backgroundSnapshotPromise) {
+    backgroundSnapshotPromise = AsyncStorage.getItem(BACKGROUND_KEY)
+      .then((saved) => {
+        if (!saved) return backgroundSnapshot;
+        const value = JSON.parse(saved) as { color?: string; mode?: BackgroundMode; noise?: number; meshAnchors?: string[]; meshPointCount?: number };
+        backgroundSnapshot = {
+          color: typeof value.color === 'string' && /^#[\da-f]{6}$/i.test(value.color) ? value.color : null,
+          mode: value.mode === 'solid' ? 'solid' : 'mesh',
+          noise: typeof value.noise === 'number' ? Math.max(0, Math.min(1, value.noise)) : 0,
+          meshAnchors: Array.isArray(value.meshAnchors) && value.meshAnchors.length >= 1 && value.meshAnchors.length <= 3 && value.meshAnchors.every((anchor) => typeof anchor === 'string' && /^#[\da-f]{6}$/i.test(anchor)) ? value.meshAnchors : null,
+          meshPointCount: typeof value.meshPointCount === 'number' ? Math.max(1, Math.min(3, value.meshPointCount)) : 3,
+        };
+        return backgroundSnapshot;
+      })
+      .catch(() => backgroundSnapshot);
+  }
+  return backgroundSnapshotPromise.then(() => backgroundSnapshot);
+}
 
 type NewTabBackgroundProps = {
   motionStyle: ComponentProps<typeof Animated.View>['style'];
-  homePinchGesture: GestureType;
   blurTargetRef: RefObject<ComponentRef<typeof View> | null>;
+  backgroundOnly?: boolean;
   children: ReactNode;
 };
 
@@ -80,7 +117,7 @@ function makeMeshColors(color: string, darkDefault = false, anchors?: string[]) 
   return [light, near, light, near, color, near, light, deep, light];
 }
 
-export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef, children }: NewTabBackgroundProps) {
+export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = false, children }: NewTabBackgroundProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { appearance, colorScheme, appThemeColor, appGrainAmount, applyAppTheme, clearAppTheme } = useSheetAppearance();
@@ -93,12 +130,12 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
   };
   const useBlur = appearance === 'blur';
   const [isPickerOpen, setIsPickerOpen] = useState(false);
-  const [backgroundColor, setBackgroundColor] = useState<string | null>(null);
-  const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>('mesh');
-  const [meshAnchors, setMeshAnchors] = useState<string[] | null>(null);
-  const [meshPointCount, setMeshPointCount] = useState(3);
+  const [backgroundColor, setBackgroundColor] = useState<string | null>(() => backgroundSnapshot.color);
+  const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>(() => backgroundSnapshot.mode);
+  const [meshAnchors, setMeshAnchors] = useState<string[] | null>(() => backgroundSnapshot.meshAnchors);
+  const [meshPointCount, setMeshPointCount] = useState(() => backgroundSnapshot.meshPointCount);
   const [pickerPosition, setPickerPosition] = useState<ColorPickerPosition>({ angle: -Math.PI / 2, radius: 0.7 });
-  const [noiseAmount, setNoiseAmount] = useState(0);
+  const [noiseAmount, setNoiseAmount] = useState(() => backgroundSnapshot.noise);
   const [backgroundReady, setBackgroundReady] = useState(false);
   const [popoverAnchor, setPopoverAnchor] = useState({ x: width / 2, y: height / 3 });
   const popoverTriggerRef = useRef<PopoverTriggerRef>(null);
@@ -143,15 +180,14 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
 
   useEffect(() => {
     let cancelled = false;
-    AsyncStorage.getItem(BACKGROUND_KEY)
-      .then((saved) => {
-        if (!saved || cancelled) return;
-        const value = JSON.parse(saved) as { color?: string; mode?: BackgroundMode; noise?: number; meshAnchors?: string[]; meshPointCount?: number };
-        if (typeof value.color === 'string' && /^#[\da-f]{6}$/i.test(value.color)) setBackgroundColor(value.color);
-        if (value.mode === 'solid' || value.mode === 'mesh') setBackgroundMode(value.mode);
-        if (typeof value.noise === 'number') setNoiseAmount(Math.max(0, Math.min(1, value.noise)));
-        if (Array.isArray(value.meshAnchors) && value.meshAnchors.length >= 1 && value.meshAnchors.length <= 3 && value.meshAnchors.every((anchor) => typeof anchor === 'string' && /^#[\da-f]{6}$/i.test(anchor))) setMeshAnchors(value.meshAnchors);
-        if (typeof value.meshPointCount === 'number') setMeshPointCount(Math.max(1, Math.min(3, value.meshPointCount)));
+    preloadNewTabBackground()
+      .then((snapshot) => {
+        if (cancelled) return;
+        setBackgroundColor(snapshot.color);
+        setBackgroundMode(snapshot.mode);
+        setNoiseAmount(snapshot.noise);
+        setMeshAnchors(snapshot.meshAnchors);
+        setMeshPointCount(snapshot.meshPointCount);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -162,6 +198,7 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
 
   useEffect(() => {
     if (!backgroundReady) return;
+    backgroundSnapshot = { color: backgroundColor, mode: backgroundMode, noise: noiseAmount, meshAnchors, meshPointCount };
     const timer = setTimeout(() => {
       AsyncStorage.setItem(BACKGROUND_KEY, JSON.stringify({ color: backgroundColor, mode: backgroundMode, noise: noiseAmount, meshAnchors, meshPointCount })).catch(() => undefined);
     }, 250);
@@ -213,14 +250,12 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
     .minDuration(380)
     .maxDistance(24)
     .shouldCancelWhenOutside(true)
-    .simultaneousWithExternalGesture(homePinchGesture)
     .onStart((event) => {
       runOnJS(openPickerAt)(event.x, event.y);
     });
 
-  return (
-    <GestureDetector gesture={backgroundLongPressGesture}>
-      <Animated.View style={[styles.homeScreen, { backgroundColor: colors.background }, motionStyle]}>
+  const backgroundContent = (
+    <Animated.View pointerEvents={backgroundOnly ? 'none' : 'auto'} style={[backgroundOnly ? StyleSheet.absoluteFill : styles.homeScreen, { backgroundColor: colors.background }, motionStyle]}>
         {backgroundMode === 'solid' ? (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: selectedBackgroundColor }]} />
         ) : (
@@ -245,7 +280,7 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
           </View>
         ) : null}
 
-        {children}
+        {backgroundOnly ? null : children}
 
         <Popover isOpen={isPickerOpen} onOpenChange={setIsPickerOpen}>
           <Popover.Trigger ref={popoverTriggerRef} asChild>
@@ -395,8 +430,13 @@ export function NewTabBackground({ motionStyle, homePinchGesture, blurTargetRef,
             </Popover.Content>
           </Popover.Portal>
         </Popover>
-      </Animated.View>
-    </GestureDetector>
+    </Animated.View>
+  );
+
+  return backgroundOnly ? (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>{backgroundContent}</View>
+  ) : (
+    <GestureDetector gesture={backgroundLongPressGesture}>{backgroundContent}</GestureDetector>
   );
 }
 

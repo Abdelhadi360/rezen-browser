@@ -39,7 +39,9 @@ import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { AppThemeGrain } from './app-theme-grain';
 import { BrowserGlyph } from './browser-icons';
 import { FontInfoSheet, type FontSelectionInfo } from './font-info-sheet';
+import { NewTabBackground, preloadNewTabBackground } from './new-tab-background';
 import { NewTabScreen } from './new-tab-screen';
+import { NewTabSearchSheet } from './new-tab-search-sheet';
 import { PageAddressBar } from './page-address-bar';
 import type { WebsiteColorTarget } from './page-color-controls';
 import { RecentTabsScreen } from './recent-tabs-screen';
@@ -381,11 +383,11 @@ const scrollScript = `
         pinchStartDistance = 0;
         recentPinchProgress = 0;
       }
-      if (event.touches.length === 0) releasePull();
+      releasePull();
     }, { passive: true });
     document.addEventListener('touchcancel', function() {
       pinchStartDistance = 0;
-      recentGestureSent = false;
+      recentPinchProgress = 0;
       releasePull();
     }, { passive: true });
     pageColor();
@@ -472,17 +474,23 @@ export function BrowserScreen() {
   const [providerQuery, setProviderQuery] = useState('');
   const homeAddressInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const dockAddressInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const recentAddressInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const homeProviderTriggerRef = useRef<PopoverTriggerRef>(null);
   const dockProviderTriggerRef = useRef<PopoverTriggerRef>(null);
-  const providerAnchorRef = useRef<'home' | 'dock'>('home');
+  const recentProviderTriggerRef = useRef<PopoverTriggerRef>(null);
+  const providerAnchorRef = useRef<'home' | 'dock' | 'recent'>('home');
   const [activeColorTarget, setActiveColorTarget] = useState<WebsiteColorTarget>('background');
   const [addressDraft, setAddressDraft] = useState('');
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isTabOverviewOpen, setIsTabOverviewOpen] = useState(false);
+  const [isRecentSearchOpen, setIsRecentSearchOpen] = useState(false);
   const [isRecentTransitioning, setIsRecentTransitioning] = useState(false);
   const [isPreviewTransitioning, setIsPreviewTransitioning] = useState(false);
   const [transitionPreview, setTransitionPreview] = useState<string | null>(null);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
+  const [pageZoom, setPageZoom] = useState(1);
+  const [isDesktopSite, setIsDesktopSite] = useState(false);
+  const pageLoadingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [canGoForward, setCanGoForward] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -522,11 +530,13 @@ export function BrowserScreen() {
   const isCompactAddress = isDockCollapsed && !isDockOrb;
   const compactDockWidth = Math.min(screenWidth - 24, Math.max(112, getDomain(activeTab?.url ?? '').length * 7.2 + 56));
   const dockMorph = useDerivedValue(() => withTiming(isDockOrb ? 2 : isCompactAddress ? 1 : 0, { duration: 190, easing: Easing.out(Easing.cubic) }), [isDockOrb, isCompactAddress]);
-  const chromePageBarColor = tintThemeColor(pageBarColor, appTint, 0.2);
+  const chromePageBarColor = appThemeColor
+    ? tintThemeColor(Colors[colorScheme].surface, appThemeColor, 0.3)
+    : safePageColor(pageSurfaceColor ?? '#FFFFFF');
   const pageBarTextColor = contrastingText(chromePageBarColor);
   const toolbarTextColor = activeTab?.toolbarTextColor ?? pageBarTextColor;
   const toolbarBackgroundColor = tintThemeColor(activeTab?.toolbarBackgroundColor ?? pageSurfaceColor, appTint, 0.2);
-  const recentCardScale = Math.max(0.64, Math.min(0.76, (screenHeight - insets.top - insets.bottom - 150) / screenHeight));
+  const recentCardScale = Math.max(0.64, Math.min(0.76, (screenHeight - insets.top - insets.bottom - 150) / screenHeight)) * 0.9;
   const tabCardWidth = screenWidth * recentCardScale;
   const tabCardHeight = screenHeight * recentCardScale;
   const recentTabs = activeTab
@@ -538,20 +548,21 @@ export function BrowserScreen() {
     return withTiming(shouldShow ? 1 : 0, { duration: shouldShow ? 170 : 120, easing: Easing.out(Easing.cubic) });
   }, [chromeVisible, isTabOverviewOpen, isDockOrb, isPageScrolling]);
 
-  function handleAddressChange(value: string, anchor: 'home' | 'dock') {
+  function handleAddressChange(value: string, anchor: 'home' | 'dock' | 'recent') {
     setAddressDraft(value);
     providerAnchorRef.current = anchor;
     if (value.startsWith('@')) {
       if (selectedProvider) setSelectedProvider(null);
       setProviderQuery(value.slice(1).split(/\s/, 1)[0] ?? '');
       setIsProviderPopoverOpen(true);
-      (anchor === 'home' ? homeProviderTriggerRef : dockProviderTriggerRef).current?.open();
+      (anchor === 'home' ? homeProviderTriggerRef : anchor === 'recent' ? recentProviderTriggerRef : dockProviderTriggerRef).current?.open();
       return;
     }
     if (isProviderPopoverOpen) {
       setIsProviderPopoverOpen(false);
       homeProviderTriggerRef.current?.close();
       dockProviderTriggerRef.current?.close();
+      recentProviderTriggerRef.current?.close();
     }
   }
 
@@ -565,8 +576,9 @@ export function BrowserScreen() {
     setIsProviderPopoverOpen(false);
     homeProviderTriggerRef.current?.close();
     dockProviderTriggerRef.current?.close();
+    recentProviderTriggerRef.current?.close();
     setTimeout(() => {
-      (providerAnchorRef.current === 'home' ? homeAddressInputRef : dockAddressInputRef).current?.focus();
+      (providerAnchorRef.current === 'home' ? homeAddressInputRef : providerAnchorRef.current === 'recent' ? recentAddressInputRef : dockAddressInputRef).current?.focus();
     }, 40);
   }
 
@@ -577,8 +589,9 @@ export function BrowserScreen() {
     setIsProviderPopoverOpen(false);
     homeProviderTriggerRef.current?.close();
     dockProviderTriggerRef.current?.close();
+    recentProviderTriggerRef.current?.close();
     setTimeout(() => {
-      (providerAnchorRef.current === 'home' ? homeAddressInputRef : dockAddressInputRef).current?.focus();
+      (providerAnchorRef.current === 'home' ? homeAddressInputRef : providerAnchorRef.current === 'recent' ? recentAddressInputRef : dockAddressInputRef).current?.focus();
     }, 40);
   }
 
@@ -616,8 +629,8 @@ export function BrowserScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((saved) => {
+    Promise.all([AsyncStorage.getItem(STORAGE_KEY), preloadNewTabBackground()])
+      .then(([saved]) => {
         if (!saved || cancelled) return;
         const parsed = JSON.parse(saved) as { tabs?: BrowserTab[]; activeTabId?: string | null };
         if (Array.isArray(parsed.tabs)) setTabs(parsed.tabs);
@@ -695,12 +708,25 @@ export function BrowserScreen() {
     Keyboard.dismiss();
   }
 
-  async function captureCurrentTab(tabId = activeTabId): Promise<string | null> {
+  function freezeCurrentTab(tabId: string) {
+    return new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timeout);
+        if (freezeAcknowledgement.current === finish) freezeAcknowledgement.current = null;
+        resolve();
+      };
+      const timeout = setTimeout(finish, 160);
+      freezeAcknowledgement.current = finish;
+      webViewRef.current?.injectJavaScript(makeFreezePageScript(tabId));
+    });
+  }
+
+  async function captureCurrentTab(tabId = activeTabId, initialDelay = 180): Promise<string | null> {
     if (!tabId || !webViewCaptureRef.current) return null;
     const sequence = ++captureSequence.current;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => setTimeout(resolve, 180 + attempt * 180));
+        requestAnimationFrame(() => setTimeout(resolve, initialDelay + attempt * 180));
       });
       const captureView = webViewCaptureRef.current;
       if (!captureView || sequence !== captureSequence.current) return null;
@@ -715,11 +741,22 @@ export function BrowserScreen() {
           temporaryFile.delete();
           return null;
         }
-        const thumbnailFile = new File(Paths.document, `rezen-tab-${tabId}.jpg`);
+        const previousThumbnail = tabs.find((tab) => tab.id === tabId)?.thumbnail;
+        const thumbnailFile = new File(Paths.document, `rezen-tab-${tabId}-${Date.now()}-${sequence}.jpg`);
         await temporaryFile.copy(thumbnailFile, { overwrite: true });
         temporaryFile.delete();
         const thumbnail = thumbnailFile.uri;
         setTabs((current) => current.map((tab) => tab.id === tabId ? { ...tab, thumbnail } : tab));
+        if (previousThumbnail?.startsWith('file://')) {
+          const previousFile = new File(previousThumbnail);
+          setTimeout(() => {
+            try {
+              previousFile.delete();
+            } catch {
+              return;
+            }
+          }, 3000);
+        }
         return thumbnail;
       } catch {
         if (attempt === 2) return null;
@@ -800,10 +837,18 @@ export function BrowserScreen() {
     return () => subscription.remove();
   }, [canGoBack, contextTarget, isEditingAddress, isFontInfoOpen, isOverflowOpen, isProviderPopoverOpen, isTabOverviewOpen, previewUrl]);
 
-  function minimizePageToRecentTabs(duration = 260) {
+  async function minimizePageToRecentTabs(duration = 260) {
     if (isOpeningOverview.current || isTabOverviewOpen) return;
     isOpeningOverview.current = true;
-    if (activeTabId) webViewRef.current?.injectJavaScript(makeFreezePageScript(activeTabId));
+    const tabId = activeTabId;
+    if (!tabId || !activeTab?.url) {
+      setIsRecentTransitioning(false);
+      setIsTabOverviewOpen(true);
+      isOpeningOverview.current = false;
+      return;
+    }
+    await freezeCurrentTab(tabId);
+    await captureCurrentTab(tabId, 0);
     Keyboard.dismiss();
     homeAddressInputRef.current?.blur();
     dockAddressInputRef.current?.blur();
@@ -816,19 +861,9 @@ export function BrowserScreen() {
     pageScale.value = withTiming(recentCardScale, { duration, easing: Easing.out(Easing.cubic) }, (finished) => {
       if (finished) runOnJS(setIsRecentTransitioning)(false);
     });
-    if (activeTabId) void captureCurrentTab(activeTabId);
-  }
-
-  function finishPinchToRecentTabs(progress: number) {
-    if (progress >= 0.42) {
-      minimizePageToRecentTabs(120);
-    } else {
-      pageScale.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
-    }
   }
 
   async function returnHome() {
-    await captureCurrentTab();
     setActiveTabId(null);
     setChromeVisible(true);
     Keyboard.dismiss();
@@ -836,6 +871,11 @@ export function BrowserScreen() {
 
   function selectRecentTab(tab: BrowserTab) {
     finishTabSelection(tab.id);
+  }
+
+  function submitRecentSearch(value: string) {
+    closeRecentTabs();
+    void submitAddress(value);
   }
 
   function closeRecentTab(tabId: string) {
@@ -923,6 +963,7 @@ export function BrowserScreen() {
   }
 
   function handleNavigationChange(state: WebViewNavigation) {
+    setIsLoading(Boolean(state.loading));
     setCanGoBack((current) => current === state.canGoBack ? current : state.canGoBack);
     setCanGoForward((current) => current === state.canGoForward ? current : state.canGoForward);
     if (state.url && state.url !== 'about:blank' && activeTab) {
@@ -979,7 +1020,10 @@ export function BrowserScreen() {
     }
     if (message.startsWith('recent-pinch-end:')) {
       const progress = Number(message.slice('recent-pinch-end:'.length));
-      if (Number.isFinite(progress)) finishPinchToRecentTabs(progress);
+      if (Number.isFinite(progress)) {
+        if (progress >= 0.42) void minimizePageToRecentTabs(120);
+        else pageScale.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
+      }
       return;
     }
     if (message.startsWith('edge-pull:')) {
@@ -1046,6 +1090,7 @@ export function BrowserScreen() {
     }
     if (message === 'scroll-idle') {
       setIsPageScrolling(false);
+      if (!isTabOverviewOpen && !isOpeningOverview.current && activeTabId) void captureCurrentTab(activeTabId);
     }
   }
 
@@ -1096,18 +1141,6 @@ export function BrowserScreen() {
     }
   }
 
-  const homePinchGesture = Gesture.Pinch()
-    .onUpdate((event) => {
-      if (event.scale < 1) pageScale.value = 1 - (1 - recentCardScale) * Math.max(0, Math.min(1, (1 - event.scale) / 0.55));
-    })
-    .onEnd((event) => {
-      const progress = Math.max(0, Math.min(1, (1 - event.scale) / 0.55));
-      if (progress >= 0.42) {
-        runOnJS(minimizePageToRecentTabs)(120);
-      } else {
-        pageScale.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
-      }
-    });
   const homeMotion = useAnimatedStyle(() => ({
     transform: [{ scale: pageScale.value }],
   }));
@@ -1170,6 +1203,7 @@ export function BrowserScreen() {
 
   return (
     <BlurTargetView ref={blurTargetRef} style={[styles.root, { backgroundColor: colors.background }, isTabOverviewOpen && styles.recentsCanvas]}>
+      {hasPage ? <NewTabBackground backgroundOnly motionStyle={undefined} blurTargetRef={blurTargetRef}>{null}</NewTabBackground> : null}
       {hasPage && activeTab?.url ? (
         <Animated.View style={[styles.webViewTrack, splitMainMotion]}>
           <Animated.View
@@ -1189,8 +1223,11 @@ export function BrowserScreen() {
                 setIsDockCollapsed(false);
                 setIsDockOrb(false);
                 setIsPageScrolling(false);
+                if (pageLoadingTimeout.current) clearTimeout(pageLoadingTimeout.current);
+                pageLoadingTimeout.current = setTimeout(() => setIsLoading(false), 25000);
               }}
               onLoadEnd={() => {
+                if (pageLoadingTimeout.current) clearTimeout(pageLoadingTimeout.current);
                 setIsLoading(false);
                 pageLoadAcknowledgement.current?.();
                 webViewRef.current?.injectJavaScript(makeWebsiteColorScript(
@@ -1204,12 +1241,12 @@ export function BrowserScreen() {
                 setTimeout(() => void captureCurrentTab(activeTab.id), 700);
               }}
               onError={() => {
+                if (pageLoadingTimeout.current) clearTimeout(pageLoadingTimeout.current);
                 setIsLoading(false);
                 pageLoadAcknowledgement.current?.();
               }}
               onMessage={handleWebMessage}
               injectedJavaScriptBeforeContentLoaded={safeAreaScript}
-              injectedJavaScript={scrollScript}
               menuItems={Platform.OS === 'android' ? [
                 { key: 'select-all', label: 'Select All' },
                 { key: 'copy', label: 'Copy' },
@@ -1239,6 +1276,8 @@ export function BrowserScreen() {
                   openFontInfo();
                 }
               }}
+              userAgent={isDesktopSite ? 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' : undefined}
+              injectedJavaScript={scrollScript + `;(function(){document.documentElement.style.zoom=${JSON.stringify(String(pageZoom))};})();true;`}
               javaScriptEnabled
               domStorageEnabled
               allowsBackForwardNavigationGestures
@@ -1257,11 +1296,9 @@ export function BrowserScreen() {
           ) : null}
         </Animated.View>
       ) : (
-        <GestureDetector gesture={homePinchGesture}>
           <View collapsable={false} style={styles.newTabGestureHost}>
             <NewTabScreen
               motionStyle={homeMotion}
-              homePinchGesture={homePinchGesture}
               blurTargetRef={blurTargetRef}
               recentTabs={recentTabs.slice(0, 2)}
               onOpenRecentTabs={() => setIsTabOverviewOpen(true)}
@@ -1280,7 +1317,6 @@ export function BrowserScreen() {
               onCancelProviderSearch={cancelProviderSearch}
             />
           </View>
-        </GestureDetector>
       )}
 
       {hasPage && !splitUrl && (
@@ -1310,11 +1346,6 @@ export function BrowserScreen() {
                 pageBarColor={chromePageBarColor}
                 canGoBack={canGoBack}
                 canGoForward={canGoForward}
-                selectedProvider={selectedProvider}
-                providerPopoverOpen={isProviderPopoverOpen}
-                providerQuery={providerQuery}
-                providerTriggerRef={dockProviderTriggerRef}
-                onCancelProviderSearch={cancelProviderSearch}
                 blurTargetRef={blurTargetRef}
                 overflowOpen={isOverflowOpen}
                 colorTarget={activeColorTarget}
@@ -1325,9 +1356,19 @@ export function BrowserScreen() {
                 onAddressChange={(value) => handleAddressChange(value, 'dock')}
                 onFocus={() => setIsEditingAddress(true)}
                 onBlur={() => setIsEditingAddress(false)}
+                pageZoom={pageZoom}
+                isDesktopSite={isDesktopSite}
+                onZoomChange={(zoom) => {
+                  setPageZoom(zoom);
+                  webViewRef.current?.injectJavaScript(`;(function(){document.documentElement.style.zoom=${JSON.stringify(String(zoom))};})();true;`);
+                }}
+                onDesktopChange={(desktop) => {
+                  setIsDesktopSite(desktop);
+                  setTimeout(() => webViewRef.current?.reload(), 60);
+                }}
+                recentTabs={recentTabs.slice(0, 2)}
+                onOpenRecentTabs={() => void minimizePageToRecentTabs()}
                 onSubmit={(value) => { void submitAddress(value); }}
-                onProviderPopoverChange={setIsProviderPopoverOpen}
-                onChooseProvider={chooseSearchProvider}
                 onOverflowChange={setIsOverflowOpen}
                 onGoBack={() => { setIsOverflowOpen(false); webViewRef.current?.goBack(); }}
                 onGoForward={() => { setIsOverflowOpen(false); webViewRef.current?.goForward(); }}
@@ -1343,16 +1384,6 @@ export function BrowserScreen() {
                 }}
               />
             ) : null}
-            {!isCompactAddress && !isDockOrb ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${tabs.length} tabs`}
-                onPress={() => minimizePageToRecentTabs()}
-                style={({ pressed }) => [styles.pillTabs, pressed && styles.pressed]}>
-                <BrowserGlyph name="panels-top-left" size={17} color={toolbarTextColor} />
-                <Text style={[styles.pillTabCount, { color: toolbarTextColor }]}>{tabs.length}</Text>
-              </Pressable>
-            ) : null}
         </Animated.View>
       )}
 
@@ -1364,15 +1395,36 @@ export function BrowserScreen() {
           cardWidth={tabCardWidth}
           cardHeight={tabCardHeight}
           transitioning={isRecentTransitioning}
-          topInset={insets.top}
           bottomInset={insets.bottom}
           onSelect={selectRecentTab}
-          onNewTab={() => openTab(null)}
-          onDone={closeRecentTabs}
+          onOpenSearch={() => {
+            providerAnchorRef.current = 'recent';
+            setIsRecentSearchOpen(true);
+          }}
           onCloseTab={closeRecentTab}
-          onCloseAll={() => { setTabs([]); setActiveTabId(null); setIsTabOverviewOpen(false); }}
         />
       )}
+      <NewTabSearchSheet
+        isOpen={isRecentSearchOpen}
+        onOpenChange={setIsRecentSearchOpen}
+        blurTargetRef={blurTargetRef}
+        addressDraft={addressDraft}
+        onAddressChange={(value) => handleAddressChange(value, 'recent')}
+        onSubmit={submitRecentSearch}
+        onFocus={() => {
+          providerAnchorRef.current = 'recent';
+          setIsEditingAddress(true);
+        }}
+        onBlur={() => setIsEditingAddress(false)}
+        addressInputRef={recentAddressInputRef}
+        providerId={selectedProvider}
+        providerPopoverOpen={isProviderPopoverOpen}
+        onProviderPopoverChange={setIsProviderPopoverOpen}
+        providerTriggerRef={recentProviderTriggerRef}
+        providerQuery={providerQuery}
+        onChooseProvider={chooseSearchProvider}
+        onCancelProviderSearch={cancelProviderSearch}
+      />
       {contextTarget ? (
         <WebContextMenu
           target={contextTarget}

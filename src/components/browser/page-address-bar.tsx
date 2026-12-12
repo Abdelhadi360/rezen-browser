@@ -1,15 +1,20 @@
 import { Canvas, Fill } from '@shopify/react-native-skia';
 import { BlurView } from 'expo-blur';
-import { BottomSheet, Button, type PopoverTriggerRef } from 'heroui-native';
+import { BottomSheet, Button } from 'heroui-native';
 import type { ComponentRef, RefObject } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
+import { ChevronLeft, Copy, ExternalLink, Minus, Monitor, PanelsTopLeft, Plus, Settings2 } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
 
-import { Colors } from '../../constants/theme';
+import { Colors, type ThemeColors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
+import { AppThemeGrain } from './app-theme-grain';
 import { BrowserGlyph } from './browser-icons';
 import { WebsiteColorControls, type WebsiteColorTarget } from './page-color-controls';
-import type { SearchProviderId } from './search-provider-picker';
-import { SearchProviderPicker, type SearchProvider } from './search-provider-picker';
 import SquircleSurface from './squircle-surface';
 import type { BrowserTab } from './types';
 
@@ -24,11 +29,12 @@ type PageAddressBarProps = {
   pageBarColor: string;
   canGoBack: boolean;
   canGoForward: boolean;
-  selectedProvider: SearchProviderId | null;
-  providerPopoverOpen: boolean;
-  providerQuery: string;
-  providerTriggerRef: React.RefObject<PopoverTriggerRef | null>;
-  onCancelProviderSearch: () => void;
+  pageZoom: number;
+  isDesktopSite: boolean;
+  onZoomChange: (zoom: number) => void;
+  onDesktopChange: (desktop: boolean) => void;
+  recentTabs: BrowserTab[];
+  onOpenRecentTabs: () => void;
   blurTargetRef: RefObject<ComponentRef<typeof View> | null>;
   overflowOpen: boolean;
   colorTarget: WebsiteColorTarget;
@@ -38,8 +44,6 @@ type PageAddressBarProps = {
   onFocus: () => void;
   onBlur: () => void;
   onSubmit: (value: string) => void;
-  onProviderPopoverChange: (isOpen: boolean) => void;
-  onChooseProvider: (provider: SearchProvider) => void;
   onOverflowChange: (isOpen: boolean) => void;
   onGoBack: () => void;
   onGoForward: () => void;
@@ -62,11 +66,12 @@ export function PageAddressBar({
   pageBarColor,
   canGoBack,
   canGoForward,
-  selectedProvider,
-  providerPopoverOpen,
-  providerQuery,
-  providerTriggerRef,
-  onCancelProviderSearch,
+  pageZoom,
+  isDesktopSite,
+  onZoomChange,
+  onDesktopChange,
+  recentTabs,
+  onOpenRecentTabs,
   blurTargetRef,
   overflowOpen,
   colorTarget,
@@ -76,8 +81,6 @@ export function PageAddressBar({
   onFocus,
   onBlur,
   onSubmit,
-  onProviderPopoverChange,
-  onChooseProvider,
   onOverflowChange,
   onGoBack,
   onGoForward,
@@ -88,7 +91,7 @@ export function PageAddressBar({
   onCollapse,
   onExpand,
 }: PageAddressBarProps) {
-  const { appearance, colorScheme } = useSheetAppearance();
+  const { appearance, colorScheme, appGrainAmount } = useSheetAppearance();
   const colors = Colors[colorScheme];
   const useBlur = appearance === 'blur';
 
@@ -132,18 +135,6 @@ export function PageAddressBar({
 
   return (
     <View style={[styles.address, { backgroundColor: pageBarColor }]}>
-      <SearchProviderPicker
-        providerId={selectedProvider}
-        blurTargetRef={blurTargetRef}
-        isOpen={providerPopoverOpen}
-        onOpenChange={onProviderPopoverChange}
-        triggerRef={providerTriggerRef}
-        query={providerQuery}
-        onChoose={onChooseProvider}
-        onCancel={onCancelProviderSearch}
-        placement="top"
-        compact
-      />
       {isLoading ? <ActivityIndicator size="small" color={toolbarTextColor} /> : null}
       <TextInput
         ref={addressInputRef}
@@ -162,71 +153,47 @@ export function PageAddressBar({
         style={[styles.addressInput, { color: toolbarTextColor }]}
         accessibilityLabel="Website address"
       />
+      <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Open recent tabs" onPress={onOpenRecentTabs} style={[styles.recentTabsButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <AppThemeGrain amount={appGrainAmount} />
+        <View pointerEvents="none" style={styles.addressTabStack}>
+          {recentTabs.slice(0, 2).map((tab, index) => (
+            <View key={tab.id} style={[styles.addressTabPreview, index === 0 ? styles.addressBackTab : styles.addressFrontTab, { borderColor: colors.surface, backgroundColor: colors.backgroundElement }]}>
+              {tab.thumbnail ? <Image source={{ uri: tab.thumbnail }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <PanelsTopLeft size={10} color={colors.textSecondary} strokeWidth={2.2} />}
+            </View>
+          ))}
+          {recentTabs.length === 0 ? <PanelsTopLeft size={16} color={colors.textSecondary} strokeWidth={2} /> : null}
+        </View>
+      </Button>
       <BottomSheet isOpen={overflowOpen} onOpenChange={onOverflowChange}>
         <BottomSheet.Trigger asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            isIconOnly
-            accessibilityLabel="More browser actions"
-            accessibilityState={{ expanded: overflowOpen }}
-            style={styles.overflowTrigger}>
-            <BrowserGlyph name="ellipsis" size={18} color={toolbarTextColor} />
+          <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="More browser actions" accessibilityState={{ expanded: overflowOpen }} style={styles.overflowTrigger}>
+            <BrowserGlyph name="ellipsis" size={20} color={toolbarTextColor} />
           </Button>
         </BottomSheet.Trigger>
         <BottomSheet.Portal>
-          <BottomSheet.Overlay
-            variant="blur"
-            blurViewProps={{
-              blurTarget: blurTargetRef,
-              blurMethod: 'dimezisBlurViewSdk31Plus',
-              intensity: 36,
-              tint: 'light',
-            } as never}
-          />
-          <BottomSheet.Content
-            snapPoints={['90%']}
-            enableDynamicSizing={false}
-            contentContainerClassName="h-full"
-            backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : colorScheme === 'dark' ? 'rounded-t-[28px] bg-[#191B1E]' : 'rounded-t-[28px]'}>
-            {Platform.OS === 'android' && useBlur ? (
-              <BlurView
-                blurTarget={blurTargetRef}
-                blurMethod="dimezisBlurViewSdk31Plus"
-                intensity={72}
-                tint={colorScheme === 'dark' ? 'dark' : 'light'}
-                pointerEvents="none"
-                style={StyleSheet.absoluteFill}
-              />
-            ) : null}
-            <View style={styles.sheetContent}>
-              <View style={styles.sheetHeader}>
-                <BottomSheet.Title style={[styles.sheetTitle, { color: colors.text }]}>Page appearance</BottomSheet.Title>
-                <BottomSheet.Close />
-              </View>
-            <View style={styles.overflowActions}>
-              <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Go back" isDisabled={!canGoBack} onPress={onGoBack} style={styles.popoverAction}>
-                <BrowserGlyph name="chevron-left" size={17} color={colors.text} />
-              </Button>
-              <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Go forward" isDisabled={!canGoForward} onPress={onGoForward} style={styles.popoverAction}>
-                <BrowserGlyph name="chevron-right" size={17} color={colors.text} />
-              </Button>
-              <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Refresh page" onPress={onRefresh} style={styles.popoverAction}>
-                <BrowserGlyph name="rotate-cw" size={17} color={colors.text} />
-              </Button>
-            </View>
-            <View style={styles.popoverDivider} />
-            <SquircleSurface cornerSmoothing={0.82} style={[styles.colorControlsSurface, { backgroundColor: colors.backgroundElement }]}>
-              <WebsiteColorControls
-                target={colorTarget}
-                color={colorValue}
-                translucent={useBlur}
-                onTargetChange={onColorTargetChange}
-                onColorChange={onColorChange}
-                onReset={onColorReset}
-              />
-            </SquircleSurface>
-            </View>
+          <BottomSheet.Overlay variant="blur" blurViewProps={{ blurTarget: blurTargetRef, blurMethod: 'dimezisBlurViewSdk31Plus', intensity: 36, tint: colorScheme === 'dark' ? 'dark' : 'light' } as never} />
+          <BottomSheet.Content snapPoints={['82%']} enableDynamicSizing={false} contentContainerClassName="h-full px-5 pt-3" backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : colorScheme === 'dark' ? 'rounded-t-[28px] bg-[#191B1E]' : 'rounded-t-[28px]'}>
+            {Platform.OS === 'android' && useBlur ? <BlurView blurTarget={blurTargetRef} blurMethod="dimezisBlurViewSdk31Plus" intensity={72} tint={colorScheme === 'dark' ? 'dark' : 'light'} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
+            <BrowserOverflowSheet
+              addressValue={tab.url ?? ''}
+              tabTitle={tab.title}
+              pageZoom={pageZoom}
+              isDesktopSite={isDesktopSite}
+              colors={colors}
+              colorScheme={colorScheme}
+              canGoBack={canGoBack}
+              canGoForward={canGoForward}
+              onGoBack={onGoBack}
+              onGoForward={onGoForward}
+              onRefresh={onRefresh}
+              onZoomChange={onZoomChange}
+              onDesktopChange={onDesktopChange}
+              colorTarget={colorTarget}
+              colorValue={colorValue}
+              onColorTargetChange={onColorTargetChange}
+              onColorChange={onColorChange}
+              onColorReset={onColorReset}
+            />
           </BottomSheet.Content>
         </BottomSheet.Portal>
       </BottomSheet>
@@ -234,7 +201,78 @@ export function PageAddressBar({
   );
 }
 
+
+function BrowserOverflowSheet({
+  addressValue, tabTitle, pageZoom, isDesktopSite, colors, colorScheme, canGoBack, canGoForward,
+  onGoBack, onGoForward, onRefresh, onZoomChange, onDesktopChange,
+  colorTarget, colorValue, onColorTargetChange, onColorChange, onColorReset,
+}: {
+  addressValue: string; tabTitle: string; pageZoom: number; isDesktopSite: boolean;
+  colors: ThemeColors; colorScheme: 'light' | 'dark'; canGoBack: boolean; canGoForward: boolean;
+  onGoBack: () => void; onGoForward: () => void; onRefresh: () => void;
+  onZoomChange: (zoom: number) => void; onDesktopChange: (desktop: boolean) => void;
+  colorTarget: WebsiteColorTarget; colorValue: string;
+  onColorTargetChange: (target: WebsiteColorTarget) => void; onColorChange: (color: string) => void; onColorReset: () => void;
+}) {
+  const [siteSettingsOpen, setSiteSettingsOpen] = useState(false);
+  const zoomPercent = Math.round(pageZoom * 100);
+  return (
+    <View style={styles.sheetContent}>
+      <View style={styles.sheetHeader}>
+        <View style={styles.sheetTitleBlock}>
+          <Text numberOfLines={1} style={[styles.sheetTitle, { color: colors.text }]}>{tabTitle}</Text>
+          <Text numberOfLines={1} style={[styles.sheetAddress, { color: colors.textSecondary }]}>{addressValue}</Text>
+        </View>
+        <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Copy link" onPress={() => void Clipboard.setStringAsync(addressValue)} style={styles.headerIcon}>
+          <Copy size={18} color={colors.text} />
+        </Button>
+      </View>
+
+      <View style={styles.overflowActions}>
+        <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Go back" isDisabled={!canGoBack} onPress={onGoBack} style={styles.popoverAction}><BrowserGlyph name="chevron-left" size={17} color={colors.text} /></Button>
+        <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Go forward" isDisabled={!canGoForward} onPress={onGoForward} style={styles.popoverAction}><BrowserGlyph name="chevron-right" size={17} color={colors.text} /></Button>
+        <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Refresh page" onPress={onRefresh} style={styles.popoverAction}><BrowserGlyph name="rotate-cw" size={17} color={colors.text} /></Button>
+      </View>
+
+      <View style={[styles.actionRow, { backgroundColor: colors.backgroundElement }]}>
+        <View style={styles.actionLabel}><Monitor size={19} color={colors.text} /><Text style={[styles.actionText, { color: colors.text }]}>Desktop site</Text></View>
+        <Switch value={isDesktopSite} onValueChange={onDesktopChange} />
+      </View>
+
+      <View style={[styles.actionRow, { backgroundColor: colors.backgroundElement }]}>
+        <View style={styles.actionLabel}><Text style={[styles.actionText, { color: colors.text }]}>Page zoom</Text></View>
+        <View style={styles.zoomControls}>
+          <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Decrease page zoom" isDisabled={pageZoom <= 0.5} onPress={() => onZoomChange(Math.max(0.5, pageZoom - 0.1))}><Minus size={17} color={colors.text} /></Button>
+          <Text style={[styles.zoomValue, { color: colors.text }]}>{zoomPercent}%</Text>
+          <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Increase page zoom" isDisabled={pageZoom >= 2} onPress={() => onZoomChange(Math.min(2, pageZoom + 0.1))}><Plus size={17} color={colors.text} /></Button>
+        </View>
+      </View>
+
+      <Button variant="secondary" size="sm" onPress={() => void Linking.openURL(addressValue)} style={[styles.openDefaultButton, { backgroundColor: colors.backgroundElement }]}><ExternalLink size={18} color={colors.text} /><Button.Label>Open in default browser</Button.Label></Button>
+      <Button variant="secondary" size="sm" onPress={() => setSiteSettingsOpen(true)} style={[styles.openDefaultButton, { backgroundColor: colors.backgroundElement }]}><Settings2 size={18} color={colors.text} /><Button.Label>Site settings</Button.Label></Button>
+
+      {siteSettingsOpen ? (
+        <Animated.View entering={SlideInRight.duration(220)} exiting={SlideOutRight.duration(180)} style={[styles.nestedPanel, { backgroundColor: colorScheme === 'dark' ? '#191B1E' : '#FFFFFF' }]}>
+          <View style={styles.nestedHeader}>
+            <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Back to page actions" onPress={() => setSiteSettingsOpen(false)} style={styles.backButton}><ChevronLeft size={21} color={colors.text} /></Button>
+            <Text style={[styles.nestedTitle, { color: colors.text }]}>Site settings</Text>
+          </View>
+          <SquircleSurface cornerSmoothing={0.82} style={[styles.colorControlsSurface, { backgroundColor: colors.backgroundElement }]}>
+            <WebsiteColorControls target={colorTarget} color={colorValue} translucent={false} onTargetChange={onColorTargetChange} onColorChange={onColorChange} onReset={onColorReset} />
+          </SquircleSurface>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  recentTabsButton: { width: 38, height: 38, minHeight: 38, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 19, borderWidth: 1, overflow: 'hidden', shadowOpacity: 0, elevation: 0 },
+  addressTabStack: { width: 38, height: 42, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  addressTabPreview: { position: 'absolute', width: 24, height: 32, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderRadius: 7 },
+  addressBackTab: { left: 5, top: 4, transform: [{ rotate: '9deg' }] },
+  addressFrontTab: { left: 9, top: 7, transform: [{ rotate: '-7deg' }] },
+
   address: { flex: 1, minWidth: 0, height: 44, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, borderRadius: 24, backgroundColor: '#F3F4F5' },
   compactAddress: { flex: 1, minWidth: 0, height: '100%', flexDirection: 'row', alignItems: 'center', gap: 0, paddingHorizontal: 0, overflow: 'hidden', borderRadius: 26 },
   compactBody: { flex: 1, minWidth: 0, height: '100%', justifyContent: 'center', paddingLeft: 12, paddingRight: 3 },
@@ -244,6 +282,19 @@ const styles = StyleSheet.create({
   orbTrigger: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28 },
   addressInput: { flex: 1, paddingVertical: 8, color: '#292D31', fontSize: 13 },
   overflowTrigger: { width: 28, height: 36, alignItems: 'center', justifyContent: 'center' },
+  sheetTitleBlock: { flex: 1, minWidth: 0 },
+  sheetAddress: { marginTop: 2, fontSize: 12 },
+  headerIcon: { width: 36, height: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 18 },
+  actionRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, borderRadius: 16 },
+  actionLabel: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  actionText: { fontSize: 14, fontWeight: '600' },
+  zoomControls: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  zoomValue: { minWidth: 48, textAlign: 'center', fontSize: 13, fontWeight: '700' },
+  openDefaultButton: { height: 48, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16 },
+  nestedPanel: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20, paddingHorizontal: 20, paddingTop: 12 },
+  nestedHeader: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  backButton: { width: 40, height: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 20 },
+  nestedTitle: { fontSize: 18, fontWeight: '700' },
   sheetContent: { flex: 1, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28, gap: 14 },
   sheetHeader: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { fontSize: 18, fontWeight: '700' },
