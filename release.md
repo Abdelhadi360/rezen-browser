@@ -22,11 +22,13 @@
 - Added a dotted, draggable color picker with one to three linked color points that control the mesh gradient; picker position is retained when reopening the editor, and mesh settings persist across sessions.
 - Combined the reduced solid-color and mesh quick picks into one unlabeled row, with solid colors first, and retained adjustable Skia grain.
 - Refined the recent tabs, new search, and Settings controls, including compact side buttons and a wider pill-shaped new-search button.
+- Centered the New Tab plus button and removed any remaining offset from the bottom-bar layout.
 
 ### Browser interactions
 - Restored pinch-to-recent-tabs gestures on websites while keeping the new-tab page gesture-free.
 - Reworked Recent Tabs into a cleaner card overview with smaller borderless previews, no tab titles or close-all control, and a smooth bottom fade for the remaining new-search button.
 - Made the Recent Tabs plus button directly open the search bottom sheet and made that sheet keyboard-ready from both new-tab and overview surfaces.
+- Fixed the Recent Tabs plus button response and ensured it is reliably touchable over the overview footer.
 - Added the stacked recent-tabs button to the right side of the website address bar.
 - Rebuilt the three-dots bottom sheet with the address and copy action, page zoom, desktop-site mode, default-browser opening, and navigation controls.
 - Added a right-side nested Site Settings sheet for website appearance controls, with a dedicated back action and no forced close button.
