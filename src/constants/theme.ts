@@ -35,6 +35,13 @@ export const Colors = {
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 export type ThemeColors = { [Key in keyof typeof Colors.light]: string };
 
+export const AppThemeTint = {
+  canvas: 0.04,
+  surface: 0.16,
+  selected: 0.22,
+  border: 0.14,
+} as const;
+
 export function resolveAppThemeTint(color: string | null, colorScheme: 'light' | 'dark') {
   if (!color) return null;
   if (colorScheme === 'light') return color;
@@ -53,6 +60,12 @@ export function tintThemeColor(baseColor: string, tintColor: string | null, amou
     return Math.round(source + (target - source) * amount).toString(16).padStart(2, '0');
   };
   return `#${channel(16)}${channel(8)}${channel(0)}`;
+}
+
+export function appThemeDetailColor(baseColor: string, themeColor: string | null, colorScheme: 'light' | 'dark', amount = 0.42) {
+  if (!themeColor) return baseColor;
+  const contrastBase = colorScheme === 'dark' ? '#F4F6F8' : '#17191C';
+  return tintThemeColor(contrastBase, themeColor, amount);
 }
 
 export const Fonts = Platform.select({

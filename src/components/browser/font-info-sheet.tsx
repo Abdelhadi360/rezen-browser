@@ -39,7 +39,7 @@ export function FontInfoSheet({
           snapPoints={['52%', '90%']}
           enableDynamicSizing={false}
           contentContainerClassName="h-full px-5 pt-4"
-          backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : colorScheme === 'dark' ? 'rounded-t-[28px] bg-[#191B1E]' : 'rounded-t-[28px]'}>
+          backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
           {useBlur ? (
             <BlurView
               blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}

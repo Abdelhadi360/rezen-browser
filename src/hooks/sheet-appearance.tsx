@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
-import { Uniwind } from 'uniwind';
+import { ScopedVariables, Uniwind } from 'uniwind';
+
+import { createHeroThemeVariables } from '../constants/hero-theme';
 
 const SHEET_APPEARANCE_KEY = 'thermal.browser.sheet-appearance.v1';
 const THEME_MODE_KEY = 'thermal.browser.theme-mode.v1';
@@ -33,6 +35,10 @@ export function SheetAppearanceProvider({ children }: { children: ReactNode }) {
   const [appGrainAmount, setAppGrainAmount] = useState(0);
   const systemColorScheme = useColorScheme();
   const colorScheme = themeMode === 'system' ? systemColorScheme ?? 'light' : themeMode;
+  const heroThemeVariables = useMemo(
+    () => createHeroThemeVariables(appThemeColor, themeMode, systemColorScheme),
+    [appThemeColor, systemColorScheme, themeMode],
+  );
 
   useEffect(() => {
     AsyncStorage.getItem(SHEET_APPEARANCE_KEY).then((saved) => {
@@ -87,7 +93,7 @@ export function SheetAppearanceProvider({ children }: { children: ReactNode }) {
 
   return (
     <SheetAppearanceContext.Provider value={{ appearance, setAppearance, themeMode, colorScheme, setThemeMode, statusBarVisible, setStatusBarVisible, appThemeColor, appGrainAmount, applyAppTheme, clearAppTheme }}>
-      {children}
+      <ScopedVariables variables={heroThemeVariables}>{children}</ScopedVariables>
     </SheetAppearanceContext.Provider>
   );
 }

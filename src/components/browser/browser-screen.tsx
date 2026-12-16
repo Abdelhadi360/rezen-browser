@@ -34,7 +34,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import WebView, { type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
 
-import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
+import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { AppThemeGrain } from './app-theme-grain';
 import { BrowserGlyph } from './browser-icons';
@@ -50,6 +50,7 @@ import type { BrowserTab } from './types';
 import { LinkPreviewOverlay, SplitViewPane, WebContextMenu, type PreviewRect, type WebContextAction, type WebContextTarget } from './web-context-actions';
 
 const STORAGE_KEY = 'thermal.browser.tabs.v1';
+const SEARCH_HISTORY_KEY = 'thermal.browser.search-history.v1';
 const SEARCH_ENGINE_KEY = 'thermal.browser.search-engine.v1';
 type SearchEngine = 'Google' | 'DuckDuckGo' | 'Bing';
 
@@ -483,6 +484,8 @@ export function BrowserScreen() {
   const [addressDraft, setAddressDraft] = useState('');
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isTabOverviewOpen, setIsTabOverviewOpen] = useState(false);
+  const [homeControlsEntryKey, setHomeControlsEntryKey] = useState(0);
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [isRecentSearchOpen, setIsRecentSearchOpen] = useState(false);
   const [isRecentTransitioning, setIsRecentTransitioning] = useState(false);
   const [isPreviewTransitioning, setIsPreviewTransitioning] = useState(false);
@@ -531,11 +534,11 @@ export function BrowserScreen() {
   const compactDockWidth = Math.min(screenWidth - 24, Math.max(112, getDomain(activeTab?.url ?? '').length * 7.2 + 56));
   const dockMorph = useDerivedValue(() => withTiming(isDockOrb ? 2 : isCompactAddress ? 1 : 0, { duration: 190, easing: Easing.out(Easing.cubic) }), [isDockOrb, isCompactAddress]);
   const chromePageBarColor = appThemeColor
-    ? tintThemeColor(Colors[colorScheme].surface, appThemeColor, 0.3)
+    ? tintThemeColor(Colors[colorScheme].surface, appThemeColor, AppThemeTint.surface)
     : safePageColor(pageSurfaceColor ?? '#FFFFFF');
   const pageBarTextColor = contrastingText(chromePageBarColor);
   const toolbarTextColor = activeTab?.toolbarTextColor ?? pageBarTextColor;
-  const toolbarBackgroundColor = tintThemeColor(activeTab?.toolbarBackgroundColor ?? pageSurfaceColor, appTint, 0.2);
+  const toolbarBackgroundColor = tintThemeColor(activeTab?.toolbarBackgroundColor ?? pageSurfaceColor, appTint, AppThemeTint.surface);
   const recentCardScale = Math.max(0.64, Math.min(0.76, (screenHeight - insets.top - insets.bottom - 150) / screenHeight)) * 0.9;
   const tabCardWidth = screenWidth * recentCardScale;
   const tabCardHeight = screenHeight * recentCardScale;
@@ -629,12 +632,20 @@ export function BrowserScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([AsyncStorage.getItem(STORAGE_KEY), preloadNewTabBackground()])
-      .then(([saved]) => {
-        if (!saved || cancelled) return;
-        const parsed = JSON.parse(saved) as { tabs?: BrowserTab[]; activeTabId?: string | null };
-        if (Array.isArray(parsed.tabs)) setTabs(parsed.tabs);
-        if (parsed.activeTabId) setActiveTabId(parsed.activeTabId);
+    Promise.all([AsyncStorage.getItem(STORAGE_KEY), preloadNewTabBackground(), AsyncStorage.getItem(SEARCH_HISTORY_KEY)])
+      .then(([savedTabs, , savedHistory]) => {
+        if (cancelled) return;
+        if (savedTabs) {
+          const parsed = JSON.parse(savedTabs) as { tabs?: BrowserTab[]; activeTabId?: string | null };
+          if (Array.isArray(parsed.tabs)) setTabs(parsed.tabs);
+          if (parsed.activeTabId) setActiveTabId(parsed.activeTabId);
+        }
+        if (savedHistory) {
+          const parsedHistory = JSON.parse(savedHistory) as unknown;
+          if (Array.isArray(parsedHistory)) {
+            setSearchHistory(parsedHistory.filter((url): url is string => typeof url === 'string' && /^https?:\/\//i.test(url)).slice(0, 100));
+          }
+        }
       })
       .catch(() => undefined)
       .finally(() => {
@@ -658,6 +669,14 @@ export function BrowserScreen() {
     }, 500);
     return () => clearTimeout(timer);
   }, [activeTabId, isReady, tabs]);
+
+  useEffect(() => {
+    if (!isReady) return;
+    const timer = setTimeout(() => {
+      AsyncStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(searchHistory)).catch(() => undefined);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [isReady, searchHistory]);
 
   useEffect(() => {
     if (!isReady) return;
@@ -881,6 +900,14 @@ export function BrowserScreen() {
   function closeRecentTab(tabId: string) {
     const remainingTabs = tabs.filter((tab) => tab.id !== tabId);
     setTabs(remainingTabs);
+    if (remainingTabs.length === 0) {
+      setActiveTabId(null);
+      setHomeControlsEntryKey((key) => key + 1);
+      setIsTabOverviewOpen(false);
+      setIsRecentTransitioning(false);
+      setChromeVisible(true);
+      return;
+    }
     if (tabId === activeTabId) setActiveTabId(remainingTabs[0]?.id ?? null);
   }
 
@@ -967,6 +994,11 @@ export function BrowserScreen() {
     setCanGoBack((current) => current === state.canGoBack ? current : state.canGoBack);
     setCanGoForward((current) => current === state.canGoForward ? current : state.canGoForward);
     if (state.url && state.url !== 'about:blank' && activeTab) {
+      if (/^https?:\/\//i.test(state.url)) {
+        setSearchHistory((current) => current[0] === state.url
+          ? current
+          : [state.url, ...current.filter((url) => url !== state.url)].slice(0, 100));
+      }
       const nextTitle = state.title || getDomain(state.url);
       setAddressDraft((current) => current === state.url ? current : state.url);
       setTabs((current) => current.map((tab) => {
@@ -1141,9 +1173,6 @@ export function BrowserScreen() {
     }
   }
 
-  const homeMotion = useAnimatedStyle(() => ({
-    transform: [{ scale: pageScale.value }],
-  }));
   const pageMotion = useAnimatedStyle(() => {
     const cardProgress = Math.max(0, Math.min(1, (1 - pageScale.value) / (1 - recentCardScale)));
     return {
@@ -1298,10 +1327,11 @@ export function BrowserScreen() {
       ) : (
           <View collapsable={false} style={styles.newTabGestureHost}>
             <NewTabScreen
-              motionStyle={homeMotion}
               blurTargetRef={blurTargetRef}
-              recentTabs={recentTabs.slice(0, 2)}
-              onOpenRecentTabs={() => setIsTabOverviewOpen(true)}
+              bottomBarEntryKey={homeControlsEntryKey}
+              searchHistory={searchHistory}
+              onSelectHistory={(url) => { void submitAddress(url); }}
+              onDeleteHistory={(url) => setSearchHistory((current) => current.filter((entry) => entry !== url))}
               addressDraft={addressDraft}
               onAddressChange={(value) => handleAddressChange(value, 'home')}
               onSubmit={(value) => { void submitAddress(value); }}

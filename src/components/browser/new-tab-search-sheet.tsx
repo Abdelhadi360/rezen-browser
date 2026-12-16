@@ -3,7 +3,7 @@ import { BottomSheet } from 'heroui-native';
 import { useEffect, type ComponentRef, type RefObject } from 'react';
 import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
 
-import { Colors, tintThemeColor, resolveAppThemeTint } from '../../constants/theme';
+import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { SearchProviderPicker, type SearchProvider, type SearchProviderId } from './search-provider-picker';
 
@@ -49,7 +49,7 @@ export function NewTabSearchSheet({
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const colors = {
     ...baseColors,
-    surface: tintThemeColor(baseColors.surface, appTint, 0.3),
+    surface: tintThemeColor(baseColors.surface, appTint, AppThemeTint.surface),
   };
   const useBlur = appearance === 'blur';
 
@@ -68,7 +68,7 @@ export function NewTabSearchSheet({
       }
     }}>
       <BottomSheet.Portal>
-        <BottomSheet.Overlay style={styles.sheetOverlay} />
+        <BottomSheet.Overlay />
         <BottomSheet.Content
           snapPoints={['82%']}
           enableDynamicSizing={false}
@@ -126,7 +126,6 @@ export function NewTabSearchSheet({
 }
 
 const styles = StyleSheet.create({
-  sheetOverlay: { backgroundColor: 'rgba(37, 34, 47, 0.58)' },
   searchField: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderRadius: 34, borderWidth: 1 },
   searchInput: { flex: 1, minWidth: 0, paddingVertical: 10, fontSize: 20, fontWeight: '400' },
 });

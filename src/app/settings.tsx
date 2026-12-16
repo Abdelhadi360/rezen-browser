@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BlurTargetView, BlurView } from 'expo-blur';
+import { BlurTargetView } from 'expo-blur';
 import { router } from 'expo-router';
 import { Button, Label, Radio, RadioGroup, Switch } from 'heroui-native';
 import { ArrowRight, BookOpen, Check, ChevronLeft, Globe2, MessageCircle } from 'lucide-react-native';
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from '../../app.json';
 import { isDefaultBrowser, requestDefaultBrowser } from '../../modules/default-browser/src';
 import { AppThemeGrain } from '../components/browser/app-theme-grain';
-import { Colors, resolveAppThemeTint, tintThemeColor } from '../constants/theme';
+import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../constants/theme';
 import { useSheetAppearance, type SheetAppearance } from '../hooks/sheet-appearance';
 
 const SEARCH_ENGINE_KEY = 'thermal.browser.search-engine.v1';
@@ -24,10 +24,10 @@ export default function SettingsScreen() {
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const colors = {
     ...baseColors,
-    background: tintThemeColor(baseColors.background, appTint, 0.12),
-    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, 0.34),
-    surface: tintThemeColor(baseColors.surface, appTint, 0.3),
-    surfaceElevated: tintThemeColor(baseColors.surfaceElevated, appTint, 0.32),
+    background: tintThemeColor(baseColors.background, appTint, AppThemeTint.canvas),
+    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, AppThemeTint.selected),
+    surface: tintThemeColor(baseColors.surface, appTint, AppThemeTint.surface),
+    surfaceElevated: tintThemeColor(baseColors.surfaceElevated, appTint, AppThemeTint.surface),
   };
   const [searchEngine, setSearchEngine] = useState<SearchEngine>('Google');
   const [isRequestingDefault, setIsRequestingDefault] = useState(false);
@@ -203,18 +203,7 @@ export default function SettingsScreen() {
         </ScrollView>
       </BlurTargetView>
 
-      {appearance === 'blur' ? (
-        <BlurView
-          blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
-          blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined}
-          intensity={72}
-          tint={colorScheme === 'dark' ? 'dark' : 'light'}
-          pointerEvents="none"
-          style={[styles.headerBlur, { height: insets.top + 60 }]}
-        />
-      ) : null}
-
-      <View style={[styles.header, { height: insets.top + 60, paddingTop: insets.top + 8, backgroundColor: appearance === 'normal' ? colors.background : 'transparent' }]}>
+      <View style={[styles.header, { height: insets.top + 60, paddingTop: insets.top + 8, backgroundColor: colors.background }]}>
         <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={19} color={colors.textSecondary} strokeWidth={2} />
         </Button>
@@ -229,7 +218,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 22 },
   scrollTarget: { flex: 1 },
   header: { position: 'absolute', top: 0, left: -22, right: -22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22 },
-  headerBlur: { position: 'absolute', top: 0, left: -22, right: -22 },
   backButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   headerBalance: { width: 42 },
   sectionsScroll: { flex: 1 },

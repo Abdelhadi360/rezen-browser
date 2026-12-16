@@ -3,9 +3,9 @@ import { Plus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { LinearTransition, runOnJS, useAnimatedStyle, useSharedValue, withTiming, FadeIn } from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
+import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { AppThemeGrain } from './app-theme-grain';
 import type { BrowserTab } from './types';
@@ -42,9 +42,9 @@ export function RecentTabsScreen({
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const colors = {
     ...baseColors,
-    background: tintThemeColor(baseColors.background, appTint, 0.2),
-    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, 0.34),
-    surface: tintThemeColor(baseColors.surface, appTint, 0.3),
+    background: tintThemeColor(baseColors.background, appTint, AppThemeTint.canvas),
+    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, AppThemeTint.selected),
+    surface: tintThemeColor(baseColors.surface, appTint, AppThemeTint.surface),
   };
   const itemWidth = Math.min(cardWidth, screenWidth - 40);
   const sideInset = (screenWidth - itemWidth) / 2;
@@ -146,8 +146,8 @@ function RecentTabCard({
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const colors = {
     ...baseColors,
-    surface: tintThemeColor(baseColors.surface, appTint, 0.3),
-    border: tintThemeColor(baseColors.border, appTint, 0.3),
+    surface: tintThemeColor(baseColors.surface, appTint, AppThemeTint.surface),
+    border: tintThemeColor(baseColors.border, appTint, AppThemeTint.border),
   };
   const translateY = useSharedValue(0);
   const opacity = useSharedValue(1);

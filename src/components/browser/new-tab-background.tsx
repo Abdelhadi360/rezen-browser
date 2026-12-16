@@ -10,7 +10,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MeshGradientView } from '../../../modules/mesh-gradient/src';
-import { Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
+import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { AppThemeGrain } from './app-theme-grain';
 import { ColorPicker, type ColorPickerPosition } from './color-picker';
@@ -125,8 +125,8 @@ export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = 
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const colors = {
     ...baseColors,
-    surfaceElevated: tintThemeColor(baseColors.surfaceElevated, appTint, 0.32),
-    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, 0.34),
+    surfaceElevated: tintThemeColor(baseColors.surfaceElevated, appTint, AppThemeTint.surface),
+    backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, AppThemeTint.selected),
   };
   const useBlur = appearance === 'blur';
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -268,7 +268,7 @@ export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = 
             smoothsColors
           />
         )}
-        {appTint ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: appTint, opacity: colorScheme === 'dark' ? 0.18 : 0.16 }]} /> : null}
+        {appTint ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: appTint, opacity: colorScheme === 'dark' ? 0.06 : 0.04 }]} /> : null}
         <AppThemeGrain amount={appGrainAmount} />
         {noiseAmount > 0 && noiseAmount !== appGrainAmount && NOISE_EFFECT ? (
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -305,7 +305,7 @@ export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = 
                 overflow: useBlur || isPickerThemeApplied ? 'hidden' : 'visible',
                 borderWidth: 1,
                 backgroundColor: useBlur ? 'transparent' : isPickerThemeApplied ? appThemeColor : colors.surfaceElevated,
-                borderColor: useBlur ? 'transparent' : tintThemeColor(colors.border, appTint, 0.3),
+                borderColor: useBlur ? 'transparent' : tintThemeColor(colors.border, appTint, AppThemeTint.border),
               }}>
               {useBlur ? (
                 <BlurView

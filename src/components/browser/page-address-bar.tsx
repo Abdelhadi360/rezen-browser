@@ -1,16 +1,16 @@
 import { Canvas, Fill } from '@shopify/react-native-skia';
 import { BlurView } from 'expo-blur';
-import { BottomSheet, Button } from 'heroui-native';
+import * as Clipboard from 'expo-clipboard';
+import { Image } from 'expo-image';
+import * as Linking from 'expo-linking';
+import { BottomSheet, Button, Switch } from 'heroui-native';
+import { ChevronLeft, Copy, ExternalLink, Minus, Monitor, PanelsTopLeft, Plus, Settings2 } from 'lucide-react-native';
 import type { ComponentRef, RefObject } from 'react';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
-import * as Linking from 'expo-linking';
-import { ChevronLeft, Copy, ExternalLink, Minus, Monitor, PanelsTopLeft, Plus, Settings2 } from 'lucide-react-native';
-import { Image } from 'expo-image';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
 
-import { Colors, type ThemeColors } from '../../constants/theme';
+import { appThemeDetailColor, Colors, type ThemeColors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { AppThemeGrain } from './app-theme-grain';
 import { BrowserGlyph } from './browser-icons';
@@ -91,8 +91,12 @@ export function PageAddressBar({
   onCollapse,
   onExpand,
 }: PageAddressBarProps) {
-  const { appearance, colorScheme, appGrainAmount } = useSheetAppearance();
-  const colors = Colors[colorScheme];
+  const { appearance, colorScheme, appThemeColor, appGrainAmount } = useSheetAppearance();
+  const baseColors = Colors[colorScheme];
+  const colors = {
+    ...baseColors,
+    text: appThemeDetailColor(baseColors.text, appThemeColor, colorScheme),
+  };
   const useBlur = appearance === 'blur';
 
   if (isOrb) {
@@ -172,7 +176,7 @@ export function PageAddressBar({
         </BottomSheet.Trigger>
         <BottomSheet.Portal>
           <BottomSheet.Overlay variant="blur" blurViewProps={{ blurTarget: blurTargetRef, blurMethod: 'dimezisBlurViewSdk31Plus', intensity: 36, tint: colorScheme === 'dark' ? 'dark' : 'light' } as never} />
-          <BottomSheet.Content snapPoints={['82%']} enableDynamicSizing={false} contentContainerClassName="h-full px-5 pt-3" backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : colorScheme === 'dark' ? 'rounded-t-[28px] bg-[#191B1E]' : 'rounded-t-[28px]'}>
+          <BottomSheet.Content snapPoints={['82%']} enableDynamicSizing={false} contentContainerClassName="h-full px-5 pt-3" backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
             {Platform.OS === 'android' && useBlur ? <BlurView blurTarget={blurTargetRef} blurMethod="dimezisBlurViewSdk31Plus" intensity={72} tint={colorScheme === 'dark' ? 'dark' : 'light'} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
             <BrowserOverflowSheet
               addressValue={tab.url ?? ''}
@@ -223,7 +227,7 @@ function BrowserOverflowSheet({
           <Text numberOfLines={1} style={[styles.sheetTitle, { color: colors.text }]}>{tabTitle}</Text>
           <Text numberOfLines={1} style={[styles.sheetAddress, { color: colors.textSecondary }]}>{addressValue}</Text>
         </View>
-        <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Copy link" onPress={() => void Clipboard.setStringAsync(addressValue)} style={styles.headerIcon}>
+        <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Copy link" onPress={() => void Clipboard.setStringAsync(addressValue)} style={styles.headerIcon}>
           <Copy size={18} color={colors.text} />
         </Button>
       </View>
@@ -236,25 +240,25 @@ function BrowserOverflowSheet({
 
       <View style={[styles.actionRow, { backgroundColor: colors.backgroundElement }]}>
         <View style={styles.actionLabel}><Monitor size={19} color={colors.text} /><Text style={[styles.actionText, { color: colors.text }]}>Desktop site</Text></View>
-        <Switch value={isDesktopSite} onValueChange={onDesktopChange} />
+        <Switch isSelected={isDesktopSite} onSelectedChange={onDesktopChange} />
       </View>
 
       <View style={[styles.actionRow, { backgroundColor: colors.backgroundElement }]}>
         <View style={styles.actionLabel}><Text style={[styles.actionText, { color: colors.text }]}>Page zoom</Text></View>
         <View style={styles.zoomControls}>
-          <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Decrease page zoom" isDisabled={pageZoom <= 0.5} onPress={() => onZoomChange(Math.max(0.5, pageZoom - 0.1))}><Minus size={17} color={colors.text} /></Button>
+          <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Decrease page zoom" isDisabled={pageZoom <= 0.5} onPress={() => onZoomChange(Math.max(0.5, pageZoom - 0.1))} style={styles.zoomAction}><Minus size={17} color={colors.text} /></Button>
           <Text style={[styles.zoomValue, { color: colors.text }]}>{zoomPercent}%</Text>
-          <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Increase page zoom" isDisabled={pageZoom >= 2} onPress={() => onZoomChange(Math.min(2, pageZoom + 0.1))}><Plus size={17} color={colors.text} /></Button>
+          <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Increase page zoom" isDisabled={pageZoom >= 2} onPress={() => onZoomChange(Math.min(2, pageZoom + 0.1))} style={styles.zoomAction}><Plus size={17} color={colors.text} /></Button>
         </View>
       </View>
 
-      <Button variant="secondary" size="sm" onPress={() => void Linking.openURL(addressValue)} style={[styles.openDefaultButton, { backgroundColor: colors.backgroundElement }]}><ExternalLink size={18} color={colors.text} /><Button.Label>Open in default browser</Button.Label></Button>
-      <Button variant="secondary" size="sm" onPress={() => setSiteSettingsOpen(true)} style={[styles.openDefaultButton, { backgroundColor: colors.backgroundElement }]}><Settings2 size={18} color={colors.text} /><Button.Label>Site settings</Button.Label></Button>
+      <Button variant="secondary" size="sm" onPress={() => setSiteSettingsOpen(true)} style={styles.sheetActionButton}><Settings2 size={18} color={colors.text} /><Button.Label>Site settings</Button.Label></Button>
+      <Button variant="secondary" size="sm" onPress={() => void Linking.openURL(addressValue)} style={styles.sheetActionButton}><ExternalLink size={18} color={colors.text} /><Button.Label>Open in default browser</Button.Label></Button>
 
       {siteSettingsOpen ? (
         <Animated.View entering={SlideInRight.duration(220)} exiting={SlideOutRight.duration(180)} style={[styles.nestedPanel, { backgroundColor: colorScheme === 'dark' ? '#191B1E' : '#FFFFFF' }]}>
           <View style={styles.nestedHeader}>
-            <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Back to page actions" onPress={() => setSiteSettingsOpen(false)} style={styles.backButton}><ChevronLeft size={21} color={colors.text} /></Button>
+            <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Back to page actions" onPress={() => setSiteSettingsOpen(false)} style={styles.backButton}><ChevronLeft size={21} color={colors.text} /></Button>
             <Text style={[styles.nestedTitle, { color: colors.text }]}>Site settings</Text>
           </View>
           <SquircleSurface cornerSmoothing={0.82} style={[styles.colorControlsSurface, { backgroundColor: colors.backgroundElement }]}>
@@ -290,7 +294,8 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 14, fontWeight: '600' },
   zoomControls: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   zoomValue: { minWidth: 48, textAlign: 'center', fontSize: 13, fontWeight: '700' },
-  openDefaultButton: { height: 48, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16 },
+  sheetActionButton: { height: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 10, paddingHorizontal: 14, borderRadius: 12 },
+  zoomAction: { width: 40, height: 40, minHeight: 40, paddingHorizontal: 0, borderRadius: 12 },
   nestedPanel: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 20, paddingHorizontal: 20, paddingTop: 12 },
   nestedHeader: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   backButton: { width: 40, height: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 20 },
