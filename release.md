@@ -43,3 +43,8 @@
 - Restored full-resolution, high-quality tab preview captures while storing thumbnails as image files instead of base64 tab-state data.
 - Scoped app theme tint and Skia grain to browser-owned backgrounds and controls, leaving webpage content and tab preview images unaffected.
 - Reduced unnecessary Recent Tabs scroll updates and stabilized address-bar animation transitions.
+
+### Fixes
+- Moved the onboarding and default-browser actions into the About table in Settings, removed the separate Getting Started section, and grouped the status-bar switch with Appearance options.
+- Made the Recent Tabs search sheet open with an empty address field and open submitted searches in a new tab instead of changing the tab behind it.
+- Fixed Recent Tabs card stacking so z-order remains tied to tab position, with smooth left-card spacing that stays stable while scrolling.

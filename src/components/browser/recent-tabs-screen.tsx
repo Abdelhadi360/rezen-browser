@@ -1,9 +1,8 @@
 import { Image } from 'expo-image';
 import { Plus } from 'lucide-react-native';
-import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { FadeIn, LinearTransition, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
@@ -35,8 +34,6 @@ export function RecentTabsScreen({
   onCloseTab,
   onOpenSearch,
 }: RecentTabsScreenProps) {
-  const [centeredIndex, setCenteredIndex] = useState(0);
-  const centeredIndexRef = useRef(0);
   const { colorScheme, appThemeColor, appGrainAmount } = useSheetAppearance();
   const baseColors = Colors[colorScheme];
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
@@ -51,13 +48,13 @@ export function RecentTabsScreen({
   const stackOverlap = itemWidth * 0.72;
   const stackGap = 10;
   const snapInterval = itemWidth - stackOverlap + stackGap;
-  function updateCenteredIndex(offset: number) {
-    const nextIndex = Math.round(offset / snapInterval);
-    if (centeredIndexRef.current === nextIndex) return;
-    centeredIndexRef.current = nextIndex;
-    setCenteredIndex(nextIndex);
-  }
-
+  const scrollOffset = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      // eslint-disable-next-line react-hooks/immutability
+      scrollOffset.value = event.contentOffset.x;
+    },
+  });
   return (
     <View style={styles.root}>
       <View style={styles.sheet}>
@@ -70,8 +67,7 @@ export function RecentTabsScreen({
             showsVerticalScrollIndicator={false}
             bounces={false}
             contentInsetAdjustmentBehavior="never"
-            onScroll={(event) => updateCenteredIndex(event.nativeEvent.contentOffset.x)}
-            onMomentumScrollEnd={(event) => updateCenteredIndex(event.nativeEvent.contentOffset.x)}
+            onScroll={scrollHandler}
             scrollEventThrottle={16}
             decelerationRate="fast"
             snapToInterval={snapInterval}
@@ -84,12 +80,13 @@ export function RecentTabsScreen({
                 tab={tab}
                 index={index}
                 count={recentTabs.length}
-                centeredIndex={centeredIndex}
                 transitioning={transitioning}
                 width={itemWidth}
                 height={cardHeight}
                 overlap={stackOverlap}
                 gap={stackGap}
+                snapInterval={snapInterval}
+                scrollOffset={scrollOffset}
                 onSelect={onSelect}
                 onClose={onCloseTab}
               />
@@ -120,24 +117,26 @@ function RecentTabCard({
   tab,
   index,
   count,
-  centeredIndex,
   transitioning,
   width,
   height,
   overlap,
   gap,
+  snapInterval,
+  scrollOffset,
   onSelect,
   onClose,
 }: {
   tab: BrowserTab;
   index: number;
   count: number;
-  centeredIndex: number;
   transitioning: boolean;
   width: number;
   height: number;
   overlap: number;
   gap: number;
+  snapInterval: number;
+  scrollOffset: SharedValue<number>;
   onSelect: (tab: BrowserTab) => void;
   onClose: (tabId: string) => void;
 }) {
@@ -151,10 +150,14 @@ function RecentTabCard({
   };
   const translateY = useSharedValue(0);
   const opacity = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateY: translateY.value }],
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    const scrollProgress = scrollOffset.value / snapInterval;
+    const leftGapProgress = Math.max(0, scrollProgress - index);
+    return {
+      opacity: opacity.value,
+      transform: [{ translateX: -overlap * leftGapProgress }, { translateY: translateY.value }],
+    };
+  });
   const swipeToClose = Gesture.Pan()
     .activeOffsetY(-10)
     .failOffsetX([-20, 20])
@@ -191,11 +194,7 @@ function RecentTabCard({
             backgroundColor: colors.surface,
             borderColor: colors.border,
             opacity: transitioning ? 0 : 1,
-            zIndex: index === centeredIndex
-              ? count + 1
-              : index > centeredIndex
-                ? count - (index - centeredIndex)
-                : index + 1,
+            zIndex: count - index,
             marginRight: index === count - 1 ? 0 : -overlap + gap,
           },
         ]}>

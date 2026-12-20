@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurTargetView } from 'expo-blur';
 import { router } from 'expo-router';
 import { Button, Label, Radio, RadioGroup, Switch } from 'heroui-native';
-import { ArrowRight, BookOpen, Check, ChevronLeft, Globe2, MessageCircle } from 'lucide-react-native';
+import { ArrowRight, BookOpen, Check, ChevronLeft, Globe2, MessageCircle, RotateCcw } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -124,53 +124,32 @@ export default function SettingsScreen() {
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Appearance</Text>
             <Text style={[styles.description, { color: colors.textSecondary }]}>Choose how Rezen looks.</Text>
-            <RadioGroup
-              value={themeMode}
-              onValueChange={(value) => {
-                if (value === 'system' || value === 'light' || value === 'dark') setThemeMode(value);
-              }}
-              style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              {(['system', 'light', 'dark'] as const).map((mode, index) => (
-                <RadioGroup.Item
-                  key={mode}
-                  value={mode}
-                  style={[styles.option, { borderBottomColor: colors.border }, index === 2 && styles.lastOption, themeMode === mode && { backgroundColor: colors.backgroundElement }]}>
-                  <Label>{mode[0].toUpperCase() + mode.slice(1)}</Label>
-                  <Radio />
-                </RadioGroup.Item>
-              ))}
-            </RadioGroup>
-            <View style={styles.statusBarOption}>
-              <Text style={[styles.statusBarLabel, { color: colors.text }]}>Show status bar</Text>
-              <Switch
-                isSelected={statusBarVisible}
-                onSelectedChange={setStatusBarVisible}
-                accessibilityLabel="Show status bar across the app"
-              />
+            <View style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <RadioGroup
+                value={themeMode}
+                onValueChange={(value) => {
+                  if (value === 'system' || value === 'light' || value === 'dark') setThemeMode(value);
+                }}
+                style={styles.optionGroup}>
+                {(['system', 'light', 'dark'] as const).map((mode, index) => (
+                  <RadioGroup.Item
+                    key={mode}
+                    value={mode}
+                    style={[styles.option, { borderBottomColor: colors.border }, index === 2 && styles.lastOption, themeMode === mode && { backgroundColor: colors.backgroundElement }]}>
+                    <Label>{mode[0].toUpperCase() + mode.slice(1)}</Label>
+                    <Radio />
+                  </RadioGroup.Item>
+                ))}
+              </RadioGroup>
+              <View style={[styles.statusBarOption, { borderTopColor: colors.border }]}>
+                <Text style={[styles.statusBarLabel, { color: colors.text }]}>Show status bar</Text>
+                <Switch
+                  isSelected={statusBarVisible}
+                  onSelectedChange={setStatusBarVisible}
+                  accessibilityLabel="Show status bar across the app"
+                />
+              </View>
             </View>
-          </View>
-
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Getting started</Text>
-            <Button
-              variant="secondary"
-              onPress={() => router.push('/onboarding' as never)}
-              style={styles.gradientButton}>
-              <Button.Label style={{ color: colors.text }}>Show onboarding</Button.Label>
-              <ArrowRight size={17} color={colors.textSecondary} strokeWidth={2} />
-            </Button>
-            <Button
-              variant="secondary"
-              isDisabled={isRequestingDefault}
-              onPress={() => { void setDefaultBrowser(); }}
-              style={[styles.defaultBrowserButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              {defaultBrowserMessage.startsWith('Rezen is now') || defaultBrowserMessage.startsWith('Rezen is already')
-                ? <Check size={17} color={colors.text} />
-                : <Globe2 size={17} color={colors.text} />}
-              <Button.Label style={{ color: colors.text }}>{isRequestingDefault ? 'Opening browser chooser...' : 'Set Rezen as default browser'}</Button.Label>
-              <ArrowRight size={16} color={colors.textSecondary} />
-            </Button>
-            {defaultBrowserMessage ? <Text accessibilityLiveRegion="polite" style={[styles.defaultBrowserMessage, { color: colors.textSecondary }]}>{defaultBrowserMessage}</Text> : null}
           </View>
 
           <View style={styles.section}>
@@ -180,6 +159,28 @@ export default function SettingsScreen() {
                 <Text style={[styles.aboutLabel, { color: colors.text }]}>Rezen Browser</Text>
                 <Text style={[styles.versionText, { color: colors.textSecondary }]}>Version {appConfig.expo.version}</Text>
               </View>
+              <Button
+                variant="ghost"
+                size="md"
+                onPress={() => router.push('/onboarding' as never)}
+                style={[styles.aboutButton, { borderTopColor: colors.border }]}>
+                <RotateCcw size={17} color={colors.textSecondary} />
+                <Button.Label style={{ color: colors.text }}>Show onboarding</Button.Label>
+                <ArrowRight size={16} color={colors.textSecondary} />
+              </Button>
+              <Button
+                variant="ghost"
+                size="md"
+                isDisabled={isRequestingDefault}
+                onPress={() => { void setDefaultBrowser(); }}
+                style={[styles.aboutButton, { borderTopColor: colors.border }]}>
+                {defaultBrowserMessage.startsWith('Rezen is now') || defaultBrowserMessage.startsWith('Rezen is already')
+                  ? <Check size={17} color={colors.textSecondary} />
+                  : <Globe2 size={17} color={colors.textSecondary} />}
+                <Button.Label style={{ color: colors.text }}>{isRequestingDefault ? 'Opening browser chooser...' : 'Set Rezen as default browser'}</Button.Label>
+                <ArrowRight size={16} color={colors.textSecondary} />
+              </Button>
+              {defaultBrowserMessage ? <Text accessibilityLiveRegion="polite" style={[styles.aboutMessage, { color: colors.textSecondary }]}>{defaultBrowserMessage}</Text> : null}
               <Button
                 variant="ghost"
                 size="md"
@@ -227,16 +228,15 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 13, fontWeight: '700' },
   description: { marginTop: 5, marginBottom: 13, fontSize: 12, lineHeight: 18 },
   options: { overflow: 'hidden', flexDirection: 'column', gap: 0, borderRadius: 17, borderWidth: 1 },
+  optionGroup: { flexDirection: 'column', gap: 0 },
   option: { height: 53, minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   lastOption: { borderBottomWidth: 0 },
-  statusBarOption: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, marginTop: 8 },
+  statusBarOption: { minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
   statusBarLabel: { fontSize: 14, fontWeight: '500' },
-  gradientButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderRadius: 10 },
-  defaultBrowserButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 11, paddingHorizontal: 16, marginTop: 8, borderRadius: 10, borderWidth: 1 },
-  defaultBrowserMessage: { marginTop: 8, fontSize: 12, lineHeight: 18 },
   aboutPanel: { overflow: 'hidden', borderRadius: 17, borderWidth: 1 },
   versionRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16 },
   aboutLabel: { fontSize: 14, fontWeight: '600' },
   versionText: { fontSize: 12, fontVariant: ['tabular-nums'] },
   aboutButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 11, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  aboutMessage: { paddingHorizontal: 44, paddingBottom: 12, fontSize: 12, lineHeight: 18 },
 });

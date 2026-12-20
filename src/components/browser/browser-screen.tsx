@@ -894,7 +894,7 @@ export function BrowserScreen() {
 
   function submitRecentSearch(value: string) {
     closeRecentTabs();
-    void submitAddress(value);
+    void submitAddress(value, true);
   }
 
   function closeRecentTab(tabId: string) {
@@ -960,12 +960,12 @@ export function BrowserScreen() {
     webViewRef.current?.injectJavaScript(`(function(){var selection=window.getSelection();if(selection){selection.removeAllRanges();selection.selectAllChildren(document.body);}})();true;`);
   }
 
-  async function submitAddress(value = addressDraft) {
+  async function submitAddress(value = addressDraft, openInNewTab = false) {
     const url = selectedProvider
       ? searchProviderUrl(value, selectedProvider)
       : resolveAddress(value, searchEngine);
     if (!url) return;
-    if (activeTab) {
+    if (activeTab && !openInNewTab) {
       await captureCurrentTab(activeTab.id);
       setTabs((current) => current.map((tab) => tab.id === activeTab.id
         ? { ...tab, title: getDomain(url), url, scrollY: 0 }
@@ -1429,6 +1429,7 @@ export function BrowserScreen() {
           onSelect={selectRecentTab}
           onOpenSearch={() => {
             providerAnchorRef.current = 'recent';
+            setAddressDraft('');
             setIsRecentSearchOpen(true);
           }}
           onCloseTab={closeRecentTab}
