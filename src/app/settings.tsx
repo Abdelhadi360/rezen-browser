@@ -1,22 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurTargetView } from 'expo-blur';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Button, Label, Radio, RadioGroup, Switch } from 'heroui-native';
-import { ArrowRight, BookOpen, Check, ChevronLeft, Globe2, MessageCircle, RotateCcw } from 'lucide-react-native';
+import { BookOpen, Check, ChevronLeft, Globe2, MessageCircle, RotateCcw } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from '../../app.json';
 import { isDefaultBrowser, requestDefaultBrowser } from '../../modules/default-browser/src';
 import { AppThemeGrain } from '../components/browser/app-theme-grain';
+import { isSearchEngine, SEARCH_ENGINES, type SearchEngine } from '../constants/search-engines';
 import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../constants/theme';
 import { useSheetAppearance, type SheetAppearance } from '../hooks/sheet-appearance';
 
 const SEARCH_ENGINE_KEY = 'thermal.browser.search-engine.v1';
 const REPOSITORY_URL = 'https://github.com/Abdelhadi360/rezen-browser';
-const SEARCH_ENGINES = ['Google', 'DuckDuckGo', 'Bing'] as const;
-type SearchEngine = (typeof SEARCH_ENGINES)[number];
-
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { appearance, setAppearance, themeMode, setThemeMode, colorScheme, statusBarVisible, setStatusBarVisible, appThemeColor, appGrainAmount } = useSheetAppearance();
@@ -24,19 +23,26 @@ export default function SettingsScreen() {
   const appTint = resolveAppThemeTint(appThemeColor, colorScheme);
   const colors = {
     ...baseColors,
-    background: tintThemeColor(baseColors.background, appTint, AppThemeTint.canvas),
+    background: tintThemeColor(baseColors.background, appTint, 0.14),
+    headerBackground: tintThemeColor(baseColors.surfaceElevated, appTint, 0.24),
     backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, AppThemeTint.selected),
-    surface: tintThemeColor(baseColors.surface, appTint, AppThemeTint.surface),
+    surface: appTint
+      ? tintThemeColor(baseColors.surface, appTint, 0.3)
+      : baseColors.surfaceElevated,
+    selectedSurface: appTint
+      ? tintThemeColor(tintThemeColor(baseColors.surface, appTint, 0.3), '#000000', colorScheme === 'light' ? 0.15 : AppThemeTint.selected)
+      : baseColors.backgroundElement,
     surfaceElevated: tintThemeColor(baseColors.surfaceElevated, appTint, AppThemeTint.surface),
   };
   const [searchEngine, setSearchEngine] = useState<SearchEngine>('Google');
   const [isRequestingDefault, setIsRequestingDefault] = useState(false);
   const [defaultBrowserMessage, setDefaultBrowserMessage] = useState('');
+  const aboutRowCount = defaultBrowserMessage ? 6 : 5;
   const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(SEARCH_ENGINE_KEY).then((saved) => {
-      if (SEARCH_ENGINES.includes(saved as SearchEngine)) setSearchEngine(saved as SearchEngine);
+      if (saved && isSearchEngine(saved)) setSearchEngine(saved);
     }).catch(() => undefined);
   }, []);
 
@@ -77,22 +83,32 @@ export default function SettingsScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.sections, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Search</Text>
-            <Text style={[styles.description, { color: colors.textSecondary }]}>Choose where searches from the address field go.</Text>
+            <Text style={[styles.sectionTitle, styles.vollkorn, { color: colors.text }]}>Search</Text>
             <RadioGroup
               value={searchEngine}
               onValueChange={(engine) => {
-                if (SEARCH_ENGINES.includes(engine as SearchEngine)) chooseSearchEngine(engine as SearchEngine);
+                if (isSearchEngine(engine)) chooseSearchEngine(engine);
               }}
-              style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              {SEARCH_ENGINES.map((engine) => {
-                const selected = searchEngine === engine;
+              style={styles.options}>
+              {SEARCH_ENGINES.map((engine, index) => {
+                const selected = searchEngine === engine.name;
                 return (
                   <RadioGroup.Item
-                    key={engine}
-                    value={engine}
-                    style={[styles.option, { borderBottomColor: colors.border }, selected && { backgroundColor: colors.backgroundElement }]}>
-                    <Label>{engine}</Label>
+                    key={engine.name}
+                    value={engine.name}
+                    style={[styles.option, rowCorners(index, SEARCH_ENGINES.length), { backgroundColor: selected ? colors.selectedSurface : colors.surface }]}>
+                    <View style={styles.searchEngineOption}>
+                      <View style={[styles.searchEngineIconTile, { backgroundColor: engine.iconBackground }]}>
+                        <Image
+                          source={{ uri: `https://www.google.com/s2/favicons?domain=${engine.domain}&sz=64` }}
+                          style={styles.searchEngineIcon}
+                          contentFit="contain"
+                          cachePolicy="disk"
+                          accessibilityLabel={`${engine.name} icon`}
+                        />
+                      </View>
+                      <Label>{engine.name}</Label>
+                    </View>
                     <Radio />
                   </RadioGroup.Item>
                 );
@@ -101,19 +117,18 @@ export default function SettingsScreen() {
           </View>
 
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Panels</Text>
-            <Text style={[styles.description, { color: colors.textSecondary }]}>Choose the background used by sheets and popovers.</Text>
+            <Text style={[styles.sectionTitle, styles.vollkorn, { color: colors.text }]}>Panels</Text>
             <RadioGroup
               value={appearance}
               onValueChange={(value) => {
                 if (value === 'normal' || value === 'blur') setAppearance(value as SheetAppearance);
               }}
-              style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              style={styles.options}>
               {(['normal', 'blur'] as const).map((option, index) => (
                 <RadioGroup.Item
                   key={option}
                   value={option}
-                  style={[styles.option, { borderBottomColor: colors.border }, index === 1 && styles.lastOption, appearance === option && { backgroundColor: colors.backgroundElement }]}>
+                  style={[styles.option, rowCorners(index, 2), { backgroundColor: appearance === option ? colors.selectedSurface : colors.surface }]}>
                   <Label>{option === 'normal' ? 'Normal' : 'Blur (Experimental)'}</Label>
                   <Radio />
                 </RadioGroup.Item>
@@ -122,9 +137,8 @@ export default function SettingsScreen() {
           </View>
 
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Appearance</Text>
-            <Text style={[styles.description, { color: colors.textSecondary }]}>Choose how Rezen looks.</Text>
-            <View style={[styles.options, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, styles.vollkorn, { color: colors.text }]}>Appearance</Text>
+            <View style={styles.options}>
               <RadioGroup
                 value={themeMode}
                 onValueChange={(value) => {
@@ -135,13 +149,13 @@ export default function SettingsScreen() {
                   <RadioGroup.Item
                     key={mode}
                     value={mode}
-                    style={[styles.option, { borderBottomColor: colors.border }, index === 2 && styles.lastOption, themeMode === mode && { backgroundColor: colors.backgroundElement }]}>
+                    style={[styles.option, rowCorners(index, 4), { backgroundColor: themeMode === mode ? colors.selectedSurface : colors.surface }]}>
                     <Label>{mode[0].toUpperCase() + mode.slice(1)}</Label>
                     <Radio />
                   </RadioGroup.Item>
                 ))}
               </RadioGroup>
-              <View style={[styles.statusBarOption, { borderTopColor: colors.border }]}>
+              <View style={[styles.statusBarOption, rowCorners(3, 4), { backgroundColor: colors.surface }]}>
                 <Text style={[styles.statusBarLabel, { color: colors.text }]}>Show status bar</Text>
                 <Switch
                   isSelected={statusBarVisible}
@@ -153,62 +167,55 @@ export default function SettingsScreen() {
           </View>
 
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>About</Text>
-            <View style={[styles.aboutPanel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <View style={styles.versionRow}>
+            <Text style={[styles.sectionTitle, styles.vollkorn, { color: colors.text }]}>About</Text>
+            <View style={styles.options}>
+              <View style={[styles.versionRow, rowCorners(0, aboutRowCount), { backgroundColor: colors.surface }]}>
                 <Text style={[styles.aboutLabel, { color: colors.text }]}>Rezen Browser</Text>
                 <Text style={[styles.versionText, { color: colors.textSecondary }]}>Version {appConfig.expo.version}</Text>
               </View>
-              <Button
-                variant="ghost"
-                size="md"
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => router.push('/onboarding' as never)}
-                style={[styles.aboutButton, { borderTopColor: colors.border }]}>
+                style={[styles.aboutButton, rowCorners(1, aboutRowCount), { backgroundColor: colors.surface }]}>
                 <RotateCcw size={17} color={colors.textSecondary} />
-                <Button.Label style={{ color: colors.text }}>Show onboarding</Button.Label>
-                <ArrowRight size={16} color={colors.textSecondary} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="md"
-                isDisabled={isRequestingDefault}
+                <Text style={[styles.aboutActionLabel, { color: colors.text }]}>Show onboarding</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isRequestingDefault }}
+                disabled={isRequestingDefault}
                 onPress={() => { void setDefaultBrowser(); }}
-                style={[styles.aboutButton, { borderTopColor: colors.border }]}>
+                style={[styles.aboutButton, rowCorners(2, aboutRowCount), { backgroundColor: colors.surface }]}>
                 {defaultBrowserMessage.startsWith('Rezen is now') || defaultBrowserMessage.startsWith('Rezen is already')
                   ? <Check size={17} color={colors.textSecondary} />
                   : <Globe2 size={17} color={colors.textSecondary} />}
-                <Button.Label style={{ color: colors.text }}>{isRequestingDefault ? 'Opening browser chooser...' : 'Set Rezen as default browser'}</Button.Label>
-                <ArrowRight size={16} color={colors.textSecondary} />
-              </Button>
-              {defaultBrowserMessage ? <Text accessibilityLiveRegion="polite" style={[styles.aboutMessage, { color: colors.textSecondary }]}>{defaultBrowserMessage}</Text> : null}
-              <Button
-                variant="ghost"
-                size="md"
+                <Text style={[styles.aboutActionLabel, { color: colors.text }]}>{isRequestingDefault ? 'Opening browser chooser...' : 'Set Rezen as default browser'}</Text>
+              </Pressable>
+              {defaultBrowserMessage ? <Text accessibilityLiveRegion="polite" style={[styles.aboutMessage, rowCorners(3, aboutRowCount), { color: colors.textSecondary, backgroundColor: colors.surface }]}>{defaultBrowserMessage}</Text> : null}
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/blob/main/README.md`); }}
-                style={[styles.aboutButton, { borderTopColor: colors.border }]}>
+                style={[styles.aboutButton, rowCorners(defaultBrowserMessage ? 4 : 3, aboutRowCount), { backgroundColor: colors.surface }]}>
                 <BookOpen size={17} color={colors.textSecondary} />
-                <Button.Label style={{ color: colors.text }}>About Rezen</Button.Label>
-                <ArrowRight size={16} color={colors.textSecondary} />
-              </Button>
-              <Button
-                variant="ghost"
-                size="md"
+                <Text style={[styles.aboutActionLabel, { color: colors.text }]}>About Rezen</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
                 onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/issues/new`); }}
-                style={[styles.aboutButton, { borderTopColor: colors.border }]}>
+                style={[styles.aboutButton, rowCorners(aboutRowCount - 1, aboutRowCount), { backgroundColor: colors.surface }]}>
                 <MessageCircle size={17} color={colors.textSecondary} />
-                <Button.Label style={{ color: colors.text }}>Send feedback</Button.Label>
-                <ArrowRight size={16} color={colors.textSecondary} />
-              </Button>
+                <Text style={[styles.aboutActionLabel, { color: colors.text }]}>Send feedback</Text>
+              </Pressable>
             </View>
           </View>
         </ScrollView>
       </BlurTargetView>
 
-      <View style={[styles.header, { height: insets.top + 60, paddingTop: insets.top + 8, backgroundColor: colors.background }]}>
+      <View style={[styles.header, { height: insets.top + 60, paddingTop: insets.top + 8, backgroundColor: colors.headerBackground }]}>
         <Button variant="ghost" size="sm" isIconOnly accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}>
           <ChevronLeft size={19} color={colors.textSecondary} strokeWidth={2} />
         </Button>
-        <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
+        <Text style={[styles.title, styles.vollkorn, { color: colors.text }]}>Settings</Text>
         <View style={styles.headerBalance} />
       </View>
     </View>
@@ -224,19 +231,32 @@ const styles = StyleSheet.create({
   sectionsScroll: { flex: 1 },
   sections: { paddingBottom: 20 },
   title: { fontSize: 18, fontWeight: '700' },
-  section: { marginTop: 31 },
-  sectionTitle: { fontSize: 13, fontWeight: '700' },
-  description: { marginTop: 5, marginBottom: 13, fontSize: 12, lineHeight: 18 },
-  options: { overflow: 'hidden', flexDirection: 'column', gap: 0, borderRadius: 17, borderWidth: 1 },
-  optionGroup: { flexDirection: 'column', gap: 0 },
-  option: { height: 53, minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  lastOption: { borderBottomWidth: 0 },
-  statusBarOption: { minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  section: { marginTop: 28 },
+  sectionTitle: { marginBottom: 12, fontSize: 18, fontWeight: '700' },
+  vollkorn: { fontFamily: 'Vollkorn' },
+  options: { flexDirection: 'column', gap: 4 },
+  optionGroup: { flexDirection: 'column', gap: 4 },
+  option: { height: 53, minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderRadius: 8 },
+  searchEngineOption: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  searchEngineIconTile: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  searchEngineIcon: { width: 20, height: 20, borderRadius: 5 },
+  statusBarOption: { height: 53, minHeight: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderRadius: 8 },
   statusBarLabel: { fontSize: 14, fontWeight: '500' },
-  aboutPanel: { overflow: 'hidden', borderRadius: 17, borderWidth: 1 },
-  versionRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16 },
+  versionRow: { height: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, borderRadius: 8 },
   aboutLabel: { fontSize: 14, fontWeight: '600' },
   versionText: { fontSize: 12, fontVariant: ['tabular-nums'] },
-  aboutButton: { minHeight: 50, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 11, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
-  aboutMessage: { paddingHorizontal: 44, paddingBottom: 12, fontSize: 12, lineHeight: 18 },
+  aboutButton: { height: 53, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 11, paddingHorizontal: 16, borderRadius: 8 },
+  aboutActionLabel: { flexShrink: 1, fontSize: 14, fontWeight: '500' },
+  aboutMessage: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, fontSize: 12, lineHeight: 18 },
 });
+
+function rowCorners(index: number, count: number) {
+  const isFirst = index === 0;
+  const isLast = index === count - 1;
+  return {
+    borderTopLeftRadius: isFirst ? 17 : 8,
+    borderTopRightRadius: isFirst ? 17 : 8,
+    borderBottomLeftRadius: isLast ? 17 : 8,
+    borderBottomRightRadius: isLast ? 17 : 8,
+  };
+}

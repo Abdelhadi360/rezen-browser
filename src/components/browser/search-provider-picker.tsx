@@ -86,7 +86,7 @@ export function SearchProviderPicker({
           avoidCollisions
           width={250}
           background={null}
-          style={{ ...styles.providerPopover, ...(useBlur ? styles.transparentPopover : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated, borderColor: colors.border }}>
+          style={{ ...styles.providerPopover, ...(useBlur ? styles.transparentPopover : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated }}>
           {useBlur ? (
             <BlurView
               blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   emptyBadge: { backgroundColor: 'transparent' },
   compactBadge: { minWidth: 28, maxWidth: 94, height: 28, gap: 4, paddingHorizontal: 4, borderRadius: 14 },
   providerLabel: { fontSize: 12 },
-  providerPopover: { zIndex: 50, borderWidth: 1 },
+  providerPopover: { zIndex: 50, borderWidth: 0 },
   transparentPopover: { overflow: 'hidden', backgroundColor: 'transparent' },
   popoverContent: { zIndex: 1 },
   recommendations: { gap: 2 },

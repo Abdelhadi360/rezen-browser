@@ -65,7 +65,7 @@ export function NewTabScreen({
     surface: tintThemeColor(baseColors.surface, appTint, AppThemeTint.surface),
     backgroundElement: tintThemeColor(baseColors.backgroundElement, appTint, AppThemeTint.selected),
     icon: appThemeDetailColor(baseColors.text, appThemeColor, colorScheme),
-    border: appThemeDetailColor(baseColors.border, appThemeColor, colorScheme, 0.3),
+    border: appThemeColor ? appThemeDetailColor(baseColors.text, appThemeColor, colorScheme) : baseColors.border,
   };
   const [isSearchSheetOpen, setIsSearchSheetOpen] = useState(false);
   const [isHistorySheetOpen, setIsHistorySheetOpen] = useState(false);

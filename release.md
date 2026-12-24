@@ -19,6 +19,7 @@
 
 ### New tab
 - Extracted the long-press background editor into a dedicated component.
+- Added Wikipedia, Perplexity, ChatGPT, Startpage, Brave Search, Ecosia, and Yahoo as selectable default search engines in Settings.
 - Added a dotted, draggable color picker with one to three linked color points that control the mesh gradient; picker position is retained when reopening the editor, and mesh settings persist across sessions.
 - Combined the reduced solid-color and mesh quick picks into one unlabeled row, with solid colors first, and retained adjustable Skia grain.
 - Refined the recent tabs, new search, and Settings controls, including compact side buttons and a wider pill-shaped new-search button.

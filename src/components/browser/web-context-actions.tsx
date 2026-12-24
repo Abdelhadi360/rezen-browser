@@ -111,7 +111,7 @@ export function WebContextMenu({
             width={Math.min(290, width - 24)}
             insets={{ top: 12, right: 12, bottom: 12, left: 12 }}
             animation={{ entering: FadeInDown.duration(180), exiting: FadeOut.duration(140) }}
-            style={{ ...styles.menu, ...(useBlur ? styles.transparentMenu : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated, borderColor: colors.border }}>
+            style={{ ...styles.menu, ...(useBlur ? styles.transparentMenu : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated }}>
             {useBlur ? (
               <BlurView
                 blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
@@ -353,7 +353,7 @@ function SplitDivider({
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Overlay />
-            <Popover.Content presentation="popover" placement="top" align="center" width={220} style={{ ...styles.splitOptions, ...(useBlur ? styles.transparentMenu : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated, borderColor: colors.border }}>
+            <Popover.Content presentation="popover" placement="top" align="center" width={220} style={{ ...styles.splitOptions, ...(useBlur ? styles.transparentMenu : {}), backgroundColor: useBlur ? 'transparent' : colors.surfaceElevated }}>
               {useBlur ? (
                 <BlurView
                   blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
@@ -383,7 +383,7 @@ function SplitDivider({
 const styles = StyleSheet.create({
   menuLayer: { ...StyleSheet.absoluteFill, zIndex: 50 },
   contextAnchor: { position: 'absolute', width: 2, height: 2, backgroundColor: 'transparent' },
-  menu: { overflow: 'hidden', borderRadius: 20, borderCurve: 'continuous', borderWidth: 1 },
+  menu: { overflow: 'hidden', borderRadius: 20, borderCurve: 'continuous', borderWidth: 0 },
   transparentMenu: { backgroundColor: 'transparent' },
   popoverContent: { zIndex: 1 },
   targetLabel: { paddingHorizontal: 15, paddingTop: 13, paddingBottom: 8, fontSize: 12 },
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   splitDivider: { height: 12, width: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: '#D8DCDE' },
   splitHandleTouch: { width: 56, height: 28, alignItems: 'center', justifyContent: 'center' },
   splitHandlePill: { width: 40, height: 4, borderRadius: 2, backgroundColor: '#727A80' },
-  splitOptions: { gap: 3, padding: 5, borderRadius: 13, borderWidth: 1 },
+  splitOptions: { gap: 3, padding: 5, borderRadius: 13, borderWidth: 0 },
   optionButton: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 10, paddingHorizontal: 10, borderRadius: 9 },
   splitWebView: { flex: 1, backgroundColor: '#FFFFFF' },
 });

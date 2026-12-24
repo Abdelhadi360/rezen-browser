@@ -14,6 +14,10 @@ import rezenGrass from '../../assets/app-icons/rezen-grass.png';
 import rezenGreen from '../../assets/app-icons/rezen-green.png';
 import vollkornFont from '../../assets/fonts/Vollkorn-Regular.ttf';
 import grassBackground from '../../assets/images/grass-background.png';
+import onboardingImage1 from '../../assets/images/onboarding/rezen-onboarding-1.png';
+import onboardingImage2 from '../../assets/images/onboarding/rezen-onboarding-2.png';
+import onboardingImage3 from '../../assets/images/onboarding/rezen-onboarding-3.png';
+import onboardingImage4 from '../../assets/images/onboarding/rezen-onboarding-4.png';
 import rezenMask from '../../assets/images/rezen-no-bg.png';
 import { ONBOARDING_COMPLETED_KEY } from '../constants/onboarding';
 import '../global.css';
@@ -21,7 +25,17 @@ import { SheetAppearanceProvider, useSheetAppearance } from '../hooks/sheet-appe
 
 if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync();
 
-const ONBOARDING_ASSETS = [rezenIcon, rezenGrass, rezenGreen, grassBackground, rezenMask] as unknown as number[];
+const ONBOARDING_ASSETS = [
+  rezenIcon,
+  rezenGrass,
+  rezenGreen,
+  grassBackground,
+  rezenMask,
+  onboardingImage1,
+  onboardingImage2,
+  onboardingImage3,
+  onboardingImage4,
+] as unknown as number[];
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ Vollkorn: vollkornFont });

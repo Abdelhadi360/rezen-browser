@@ -205,6 +205,13 @@ export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = 
     return () => clearTimeout(timer);
   }, [backgroundColor, backgroundMode, backgroundReady, meshAnchors, meshPointCount, noiseAmount]);
 
+  useEffect(() => {
+    if (!backgroundReady || !isPickerThemeApplied) return;
+    if (appThemeColor !== pickerThemeColor || appGrainAmount !== noiseAmount) {
+      applyAppTheme(pickerThemeColor, noiseAmount);
+    }
+  }, [appGrainAmount, appThemeColor, applyAppTheme, backgroundReady, isPickerThemeApplied, noiseAmount, pickerThemeColor]);
+
   const noiseGesture = Gesture.Pan()
     .minDistance(0)
     .shouldCancelWhenOutside(false)
@@ -303,9 +310,8 @@ export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = 
               style={{
                 ...styles.pickerPanel,
                 overflow: useBlur || isPickerThemeApplied ? 'hidden' : 'visible',
-                borderWidth: 1,
+                borderWidth: 0,
                 backgroundColor: useBlur ? 'transparent' : isPickerThemeApplied ? appThemeColor : colors.surfaceElevated,
-                borderColor: useBlur ? 'transparent' : tintThemeColor(colors.border, appTint, AppThemeTint.border),
               }}>
               {useBlur ? (
                 <BlurView
@@ -443,7 +449,7 @@ export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = 
 const styles = StyleSheet.create({
   homeScreen: { flex: 1, overflow: 'hidden', backgroundColor: '#F7F7F2' },
   popoverAnchor: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-  pickerPanel: { padding: 8, borderRadius: 24, backgroundColor: '#F4F3F0', borderWidth: 1, borderColor: 'rgba(35, 37, 42, 0.12)' },
+  pickerPanel: { padding: 8, borderRadius: 24, backgroundColor: '#F4F3F0', borderWidth: 0 },
   pickerBlur: { borderRadius: 24 },
   sectionLabel: { fontSize: 14, fontWeight: '600' },
   colorPointControls: { height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 2, marginBottom: 8 },

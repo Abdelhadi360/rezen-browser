@@ -3,10 +3,11 @@ import { BlurTargetView } from 'expo-blur';
 import * as Clipboard from 'expo-clipboard';
 import { File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
+import { useFocusEffect } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { type PopoverTriggerRef } from 'heroui-native';
+import { type PopoverTriggerRef as HeroUIPopoverTriggerRef } from 'heroui-native';
 import type { ComponentRef } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     BackHandler,
     Keyboard,
@@ -34,6 +35,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 import WebView, { type WebViewMessageEvent, type WebViewNavigation, type WebViewProps } from 'react-native-webview';
 
+import { isSearchEngine, searchEngineUrl, type SearchEngine } from '../../constants/search-engines';
 import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
 import { AppThemeGrain } from './app-theme-grain';
@@ -52,7 +54,6 @@ import { LinkPreviewOverlay, SplitViewPane, WebContextMenu, type PreviewRect, ty
 const STORAGE_KEY = 'thermal.browser.tabs.v1';
 const SEARCH_HISTORY_KEY = 'thermal.browser.search-history.v1';
 const SEARCH_ENGINE_KEY = 'thermal.browser.search-engine.v1';
-type SearchEngine = 'Google' | 'DuckDuckGo' | 'Bing';
 
 function makeWebsiteColorScript(backgroundColor: string | null, textColor: string | null) {
   const background = JSON.stringify(backgroundColor ? safePageColor(backgroundColor) : null);
@@ -451,10 +452,7 @@ function resolveAddress(input: string, searchEngine: SearchEngine) {
     return `http://${value}`;
   }
   if (/^[^\s.]+\.[^\s]+$/.test(value)) return `https://${value}`;
-  const query = encodeURIComponent(value);
-  if (searchEngine === 'DuckDuckGo') return `https://duckduckgo.com/?q=${query}`;
-  if (searchEngine === 'Bing') return `https://www.bing.com/search?q=${query}`;
-  return `https://www.google.com/search?q=${query}`;
+  return searchEngineUrl(value, searchEngine);
 }
 
 export function BrowserScreen() {
@@ -476,9 +474,9 @@ export function BrowserScreen() {
   const homeAddressInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const dockAddressInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const recentAddressInputRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const homeProviderTriggerRef = useRef<PopoverTriggerRef>(null);
-  const dockProviderTriggerRef = useRef<PopoverTriggerRef>(null);
-  const recentProviderTriggerRef = useRef<PopoverTriggerRef>(null);
+  const homeProviderTriggerRef = useRef<HeroUIPopoverTriggerRef>(null);
+  const dockProviderTriggerRef = useRef<HeroUIPopoverTriggerRef>(null);
+  const recentProviderTriggerRef = useRef<HeroUIPopoverTriggerRef>(null);
   const providerAnchorRef = useRef<'home' | 'dock' | 'recent'>('home');
   const [activeColorTarget, setActiveColorTarget] = useState<WebsiteColorTarget>('background');
   const [addressDraft, setAddressDraft] = useState('');
@@ -654,13 +652,15 @@ export function BrowserScreen() {
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
+    let active = true;
     AsyncStorage.getItem(SEARCH_ENGINE_KEY)
       .then((saved) => {
-        if (saved === 'Google' || saved === 'DuckDuckGo' || saved === 'Bing') setSearchEngine(saved);
+        if (active && saved && isSearchEngine(saved)) setSearchEngine(saved);
       })
       .catch(() => undefined);
-  }, []);
+    return () => { active = false; };
+  }, []));
 
   useEffect(() => {
     if (!isReady) return;
@@ -1339,7 +1339,7 @@ export function BrowserScreen() {
               onBlur={() => setIsEditingAddress(false)}
               addressInputRef={homeAddressInputRef}
               providerId={selectedProvider}
-              providerPopoverOpen={isProviderPopoverOpen}
+              providerPopoverOpen={isProviderPopoverOpen && providerAnchorRef.current === 'home'}
               onProviderPopoverChange={setIsProviderPopoverOpen}
               providerTriggerRef={homeProviderTriggerRef}
               providerQuery={providerQuery}
@@ -1449,7 +1449,7 @@ export function BrowserScreen() {
         onBlur={() => setIsEditingAddress(false)}
         addressInputRef={recentAddressInputRef}
         providerId={selectedProvider}
-        providerPopoverOpen={isProviderPopoverOpen}
+        providerPopoverOpen={isProviderPopoverOpen && providerAnchorRef.current === 'recent'}
         onProviderPopoverChange={setIsProviderPopoverOpen}
         providerTriggerRef={recentProviderTriggerRef}
         providerQuery={providerQuery}
