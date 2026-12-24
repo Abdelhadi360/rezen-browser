@@ -39,7 +39,7 @@ export function FontInfoSheet({
           snapPoints={['52%', '90%']}
           enableDynamicSizing={false}
           contentContainerClassName="h-full px-5 pt-4"
-          backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
+          backgroundClassName={useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
           {useBlur ? (
             <BlurView
               blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
@@ -47,7 +47,7 @@ export function FontInfoSheet({
               intensity={72}
               tint={colorScheme === 'dark' ? 'dark' : 'light'}
               pointerEvents="none"
-              style={StyleSheet.absoluteFill}
+              style={[StyleSheet.absoluteFill, styles.sheetBlur]}
             />
           ) : null}
           <View style={styles.content}>
@@ -101,6 +101,7 @@ function weightLabel(weight: TextStyle['fontWeight']) {
 }
 
 const styles = StyleSheet.create({
+  sheetBlur: { top: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   content: { flex: 1, gap: 18 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   heading: { flex: 1, gap: 3 },

@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, G, LinearGradient, Rect, Stop } from 'react-native-s
 
 import { Colors, type ThemeColors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
+import { PressFeedback } from '../ui/press-feedback';
 import { BrowserGlyph } from './browser-icons';
 
 const COLOR_PRESETS = [
@@ -34,12 +35,16 @@ export function WebsiteColorControls({
   return (
     <View style={styles.controls}>
       <View style={styles.targetSelector}>
-        <Button variant={target === 'background' ? 'secondary' : 'ghost'} size="sm" onPress={() => onTargetChange('background')} style={styles.targetButton}>
-          <Button.Label>Background</Button.Label>
-        </Button>
-        <Button variant={target === 'text' ? 'secondary' : 'ghost'} size="sm" onPress={() => onTargetChange('text')} style={styles.targetButton}>
-          <Button.Label>Text</Button.Label>
-        </Button>
+        <PressFeedback style={styles.targetButton}>
+          {({ onPressIn, onPressOut }) => <Button variant={target === 'background' ? 'secondary' : 'ghost'} size="sm" onPress={() => onTargetChange('background')} onPressIn={onPressIn} onPressOut={onPressOut} style={styles.targetButton}>
+            <Button.Label>Background</Button.Label>
+          </Button>}
+        </PressFeedback>
+        <PressFeedback style={styles.targetButton}>
+          {({ onPressIn, onPressOut }) => <Button variant={target === 'text' ? 'secondary' : 'ghost'} size="sm" onPress={() => onTargetChange('text')} onPressIn={onPressIn} onPressOut={onPressOut} style={styles.targetButton}>
+            <Button.Label>Text</Button.Label>
+          </Button>}
+        </PressFeedback>
       </View>
       <ColorPickerSquare color={color} onChange={onColorChange} colors={colors} colorScheme={colorScheme} translucent={translucent} />
       <Button variant="ghost" size="sm" onPress={onReset} style={styles.resetButton}>
@@ -98,6 +103,7 @@ function ColorPickerSquare({ color, onChange, colors, colorScheme, translucent }
   const pickerSurfaceColor = translucent
     ? colorScheme === 'dark' ? 'rgba(46, 49, 53, 0.68)' : 'rgba(248, 248, 246, 0.68)'
     : pickerSurface;
+
 
   return (
     <View style={styles.pickerContent}>
@@ -161,17 +167,20 @@ function ColorPickerSquare({ color, onChange, colors, colorScheme, translucent }
       </View>
       <View style={styles.presetRow}>
         {COLOR_PRESETS.map((preset) => (
-          <Button
-            key={preset}
+          <PressFeedback key={preset} borderRadius={16} scale={0.96}>
+            {({ onPressIn, onPressOut }) => <Button
             variant="ghost"
             size="sm"
             isIconOnly
             accessibilityLabel={`Choose ${preset}`}
             accessibilityState={{ selected: hexColor.toLowerCase() === preset.toLowerCase() }}
             onPress={() => commitColor(preset)}
+            onPressIn={onPressIn}
+            onPressOut={onPressOut}
             style={styles.presetButton}>
             <View style={[styles.presetSwatch, { backgroundColor: preset }]} />
-          </Button>
+            </Button>}
+          </PressFeedback>
         ))}
       </View>
     </View>

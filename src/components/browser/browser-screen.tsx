@@ -53,6 +53,7 @@ import { LinkPreviewOverlay, SplitViewPane, WebContextMenu, type PreviewRect, ty
 
 const STORAGE_KEY = 'thermal.browser.tabs.v1';
 const SEARCH_HISTORY_KEY = 'thermal.browser.search-history.v1';
+const ORB_POSITION_KEY = 'thermal.browser.orb-position.v1';
 const SEARCH_ENGINE_KEY = 'thermal.browser.search-engine.v1';
 
 function makeWebsiteColorScript(backgroundColor: string | null, textColor: string | null) {
@@ -139,9 +140,6 @@ const scrollScript = `
   (function() {
     var settleTimer;
     var isScrolling = false;
-    var lastTouchY = 0;
-    var edgePull = 0;
-    var activeEdge = '';
     var lastColors = '';
     var pinchStartDistance = 0;
     var recentPinchProgress = 0;
@@ -189,14 +187,6 @@ const scrollScript = `
         window.ReactNativeWebView.postMessage(colors);
       }
     }
-    function scrollPosition() {
-      var root = document.scrollingElement || document.documentElement;
-      return { top: root.scrollTop, max: Math.max(0, root.scrollHeight - window.innerHeight) };
-    }
-    function sendPull(distance) {
-      edgePull = Math.max(-150, Math.min(150, distance));
-      window.ReactNativeWebView.postMessage('edge-pull:' + edgePull);
-    }
     window.addEventListener('scroll', function() {
       if (!isScrolling) {
         isScrolling = true;
@@ -217,14 +207,9 @@ const scrollScript = `
         var deltaY = secondTouch.clientY - firstTouch.clientY;
         pinchStartDistance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
         recentPinchProgress = 0;
-        activeEdge = '';
         return;
       }
       if (event.touches.length > 2) return;
-      if (!event.touches.length) return;
-      lastTouchY = event.touches[0].clientY;
-      edgePull = 0;
-      activeEdge = '';
     }, { passive: true });
     document.addEventListener('touchmove', function(event) {
       if (event.touches.length >= 2 && pinchStartDistance > 0) {
@@ -239,23 +224,7 @@ const scrollScript = `
         }
         return;
       }
-      if (!event.touches.length) return;
-      var currentY = event.touches[0].clientY;
-      var delta = currentY - lastTouchY;
-      lastTouchY = currentY;
-      var position = scrollPosition();
-      if (!activeEdge && position.top <= 0 && delta > 0) activeEdge = 'top';
-      if (!activeEdge && position.top >= position.max - 1 && delta < 0) activeEdge = 'bottom';
-      if (!activeEdge) return;
-      if (event.cancelable) event.preventDefault();
-      sendPull(edgePull + delta * 0.48);
-    }, { passive: false });
-    function releasePull() {
-      if (!activeEdge) return;
-      activeEdge = '';
-      edgePull = 0;
-      window.ReactNativeWebView.postMessage('edge-release');
-    }
+    }, { passive: true });
     var contextTimer = null;
     var contextStart = null;
     var contextTriggered = false;
@@ -385,12 +354,10 @@ const scrollScript = `
         pinchStartDistance = 0;
         recentPinchProgress = 0;
       }
-      releasePull();
     }, { passive: true });
     document.addEventListener('touchcancel', function() {
       pinchStartDistance = 0;
       recentPinchProgress = 0;
-      releasePull();
     }, { passive: true });
     pageColor();
     var colorTimer = null;
@@ -516,12 +483,13 @@ export function BrowserScreen() {
   const [pillSize, setPillSize] = useState({ width: Math.min(screenWidth - 24, 420), height: 58 });
   const dockX = useSharedValue(Math.max(12, (screenWidth - Math.min(screenWidth - 24, 420)) / 2));
   const dockY = useSharedValue(screenHeight - insets.bottom - 78);
+  const orbX = useSharedValue(screenWidth - 46);
+  const orbY = useSharedValue(screenHeight - 46);
   const dragStartX = useSharedValue(0);
   const dragStartY = useSharedValue(0);
   const keyboardTopValue = useSharedValue(0);
   const isDockDragging = useSharedValue(false);
   const pageScale = useSharedValue(1);
-  const edgePull = useSharedValue(0);
   const splitProgress = useSharedValue(0);
   const splitSize = useSharedValue(0.48);
   const captureSequence = useRef(0);
@@ -530,20 +498,26 @@ export function BrowserScreen() {
   const hasPage = Boolean(activeTab?.url);
   const isCompactAddress = isDockCollapsed && !isDockOrb;
   const compactDockWidth = Math.min(screenWidth - 24, Math.max(112, getDomain(activeTab?.url ?? '').length * 7.2 + 56));
-  const dockMorph = useDerivedValue(() => withTiming(isDockOrb ? 2 : isCompactAddress ? 1 : 0, { duration: 190, easing: Easing.out(Easing.cubic) }), [isDockOrb, isCompactAddress]);
-  const chromePageBarColor = appThemeColor
-    ? tintThemeColor(Colors[colorScheme].surface, appThemeColor, AppThemeTint.surface)
-    : safePageColor(pageSurfaceColor ?? '#FFFFFF');
+  const dockMorph = useDerivedValue(() => withTiming(isDockOrb ? 2 : isCompactAddress ? 1 : 0, { duration: 360, easing: Easing.out(Easing.cubic) }), [isDockOrb, isCompactAddress]);
+  const lightChromeOuter = tintThemeColor(Colors.light.surface, appTint, AppThemeTint.surface);
+  const lightChromeInner = tintThemeColor(Colors.light.backgroundElement, appTint, AppThemeTint.surface);
+  const chromePageBarColor = colorScheme === 'light'
+    ? lightChromeInner
+    : appThemeColor
+      ? tintThemeColor(Colors[colorScheme].surface, appTint, AppThemeTint.surface)
+      : safePageColor(pageSurfaceColor ?? '#FFFFFF');
   const pageBarTextColor = contrastingText(chromePageBarColor);
-  const toolbarTextColor = activeTab?.toolbarTextColor ?? pageBarTextColor;
-  const toolbarBackgroundColor = tintThemeColor(activeTab?.toolbarBackgroundColor ?? pageSurfaceColor, appTint, AppThemeTint.surface);
+  const toolbarBackgroundColor = colorScheme === 'light'
+    ? lightChromeOuter
+    : tintThemeColor(activeTab?.toolbarBackgroundColor ?? pageSurfaceColor, appTint, AppThemeTint.surface);
+  const toolbarTextColor = colorScheme === 'light' ? contrastingText(toolbarBackgroundColor) : activeTab?.toolbarTextColor ?? pageBarTextColor;
   const recentCardScale = Math.max(0.64, Math.min(0.76, (screenHeight - insets.top - insets.bottom - 150) / screenHeight)) * 0.9;
   const tabCardWidth = screenWidth * recentCardScale;
   const tabCardHeight = screenHeight * recentCardScale;
   const recentTabs = activeTab
     ? [activeTab, ...tabs.filter((tab) => tab.id !== activeTab.id)]
     : tabs;
-  const dockScale = useDerivedValue(() => withSpring(isDockDragging.value ? 1.035 : 1, { damping: 16, stiffness: 210 }), [isDockDragging]);
+  const dockScale = useDerivedValue(() => withTiming(isDockDragging.value ? 1.015 : 1, { duration: 160, easing: Easing.out(Easing.cubic) }), [isDockDragging]);
   const dockOpacity = useDerivedValue(() => {
     const shouldShow = chromeVisible && !isTabOverviewOpen && !(isDockOrb && isPageScrolling);
     return withTiming(shouldShow ? 1 : 0, { duration: shouldShow ? 170 : 120, easing: Easing.out(Easing.cubic) });
@@ -595,6 +569,17 @@ export function BrowserScreen() {
       (providerAnchorRef.current === 'home' ? homeAddressInputRef : providerAnchorRef.current === 'recent' ? recentAddressInputRef : dockAddressInputRef).current?.focus();
     }, 40);
   }
+
+  useEffect(() => {
+    AsyncStorage.getItem(ORB_POSITION_KEY).then((savedPosition) => {
+      if (!savedPosition) return;
+      const position = JSON.parse(savedPosition) as { x?: number; y?: number };
+      if (typeof position.x === 'number' && typeof position.y === 'number') {
+        orbX.value = Math.max(0, Math.min(screenWidth - 46, position.x));
+        orbY.value = Math.max(0, Math.min(screenHeight - 46, position.y));
+      }
+    }).catch(() => undefined);
+  }, [orbX, orbY, screenHeight, screenWidth]);
 
   useEffect(() => {
     dockX.value = Math.max(12, Math.min(dockX.value, screenWidth - pillSize.width - 12));
@@ -1058,15 +1043,6 @@ export function BrowserScreen() {
       }
       return;
     }
-    if (message.startsWith('edge-pull:')) {
-      const distance = Number(message.slice('edge-pull:'.length));
-      if (Number.isFinite(distance)) edgePull.value = Math.max(-150, Math.min(150, distance));
-      return;
-    }
-    if (message === 'edge-release') {
-      edgePull.value = withSpring(0, { damping: 16, stiffness: 190, mass: 0.72 });
-      return;
-    }
     if (message.startsWith('{')) {
       try {
         const payload = JSON.parse(message) as {
@@ -1176,10 +1152,7 @@ export function BrowserScreen() {
   const pageMotion = useAnimatedStyle(() => {
     const cardProgress = Math.max(0, Math.min(1, (1 - pageScale.value) / (1 - recentCardScale)));
     return {
-      transform: [
-        { translateY: edgePull.value },
-        { scale: pageScale.value },
-      ],
+      transform: [{ scale: pageScale.value }],
       borderRadius: cardProgress * 24,
       borderWidth: cardProgress,
       borderColor: '#FFFFFF',
@@ -1206,28 +1179,47 @@ export function BrowserScreen() {
         : screenHeight - insets.bottom - pillSize.height - 8;
       dockY.value = Math.max(insets.top + 8, Math.min(bottomY, dragStartY.value + event.translationY));
     })
-    .onEnd(() => {
+    .onEnd((event) => {
       const maxX = screenWidth - pillSize.width - 12;
       const topY = insets.top + 8;
       const bottomY = keyboardTopValue.value > 0
         ? keyboardTopValue.value - pillSize.height - 8
         : screenHeight - insets.bottom - pillSize.height - 8;
-      dockX.value = withSpring(dockX.value < maxX / 2 ? 12 : maxX, { damping: 20, stiffness: 175 });
-      dockY.value = withSpring(dockY.value - topY < bottomY - dockY.value ? topY : bottomY, { damping: 20, stiffness: 175 });
+      const projectedY = Math.max(topY, Math.min(bottomY, dockY.value + event.velocityY * 0.18));
+      const targetY = projectedY - topY < bottomY - projectedY ? topY : bottomY;
+      const settle = { duration: 320, easing: Easing.out(Easing.cubic) };
+      dockX.value = withTiming(dockX.value < maxX / 2 ? 12 : maxX, settle);
+      dockY.value = withTiming(targetY, settle);
       isDockDragging.value = false;
     });
-  const dockMotion = useAnimatedStyle(() => ({
-    left: interpolate(dockMorph.value, [0, 1, 2], [dockX.value, dockX.value + (Math.min(screenWidth - 24, 420) - compactDockWidth) / 2, screenWidth - 56]),
-    top: dockY.value,
-    width: interpolate(dockMorph.value, [0, 1, 2], [Math.min(screenWidth - 24, 420), compactDockWidth, 56]),
-    height: interpolate(dockMorph.value, [0, 1, 2], [60, 52, 56]),
-    minHeight: interpolate(dockMorph.value, [0, 1, 2], [60, 52, 56]),
-    borderRadius: interpolate(dockMorph.value, [0, 1, 2], [32, 26, 28]),
+  const dockMotion = useAnimatedStyle(() => {
+    const leftDistance = orbX.value;
+    const rightDistance = screenWidth - 46 - orbX.value;
+    const topDistance = orbY.value;
+    const bottomDistance = screenHeight - 46 - orbY.value;
+    const nearestDistance = Math.min(leftDistance, rightDistance, topDistance, bottomDistance);
+    const atLeft = nearestDistance === leftDistance;
+    const atRight = nearestDistance === rightDistance;
+    const atTop = nearestDistance === topDistance;
+    const atBottom = nearestDistance === bottomDistance;
+    const cornerRadius = (flattened: boolean) => interpolate(dockMorph.value, [0, 1, 2], [32, 26, flattened ? 0 : 23]);
+    return {
+    left: interpolate(dockMorph.value, [0, 1, 2], [dockX.value, dockX.value + (Math.min(screenWidth - 24, 420) - compactDockWidth) / 2, orbX.value]),
+    top: interpolate(dockMorph.value, [0, 1, 2], [dockY.value, dockY.value + 4, orbY.value]),
+    width: interpolate(dockMorph.value, [0, 1, 2], [Math.min(screenWidth - 24, 420), compactDockWidth, 46]),
+    height: interpolate(dockMorph.value, [0, 1, 2], [60, 52, 46]),
+    minHeight: interpolate(dockMorph.value, [0, 1, 2], [60, 52, 46]),
     paddingHorizontal: interpolate(dockMorph.value, [0, 1, 2], [8, 0, 0]),
     gap: interpolate(dockMorph.value, [0, 1, 2], [2, 0, 0]),
     transform: [{ scale: dockScale.value }],
     opacity: dockOpacity.value,
-  }), [compactDockWidth, screenWidth, chromeVisible, isTabOverviewOpen]);
+    borderRadius: interpolate(dockMorph.value, [0, 1, 2], [32, 26, 23]),
+    borderTopLeftRadius: cornerRadius(atLeft || atTop),
+    borderTopRightRadius: cornerRadius(atRight || atTop),
+    borderBottomLeftRadius: cornerRadius(atLeft || atBottom),
+    borderBottomRightRadius: cornerRadius(atRight || atBottom),
+    };
+  }, [compactDockWidth, screenHeight, screenWidth, chromeVisible, isTabOverviewOpen]);
   const safeAreaScript = `(function(){var inset=${Platform.OS === 'android' ? insets.top : 0};function apply(){if(!document.body)return false;var body=document.body;var current=parseFloat(window.getComputedStyle(body).paddingTop)||0;body.style.paddingTop=Math.max(current,inset)+'px';document.documentElement.style.setProperty('--thermal-safe-area-top',inset+'px');return true;}if(!apply()){var timer=setInterval(function(){if(apply())clearInterval(timer);},250);setTimeout(function(){clearInterval(timer);},3000);}})();true;`;
 
   return (
@@ -1310,6 +1302,8 @@ export function BrowserScreen() {
               javaScriptEnabled
               domStorageEnabled
               allowsBackForwardNavigationGestures
+              bounces={false}
+              overScrollMode="never"
               setSupportMultipleWindows={false}
               sharedCookiesEnabled
               originWhitelist={['http://*', 'https://*', 'about:*']}
@@ -1355,7 +1349,7 @@ export function BrowserScreen() {
             if (!isCompactAddress && !isDockOrb) setPillSize(nativeEvent.layout);
           }}
           pointerEvents={chromeVisible && !isTabOverviewOpen && !(isDockOrb && isPageScrolling) ? 'auto' : 'none'}
-          style={[styles.dockPill, { backgroundColor: toolbarBackgroundColor, borderColor: chromePageBarColor }, dockMotion]}>
+          style={[styles.dockPill, { backgroundColor: toolbarBackgroundColor }, dockMotion]}>
           <AppThemeGrain amount={appGrainAmount} borderRadius={isDockOrb ? 28 : isCompactAddress ? 26 : 32} />
           {!isCompactAddress && !isDockOrb ? (
             <GestureDetector gesture={dockGesture}>
@@ -1369,6 +1363,13 @@ export function BrowserScreen() {
                 tab={activeTab}
                 isCompact={isCompactAddress}
                 isOrb={isDockOrb}
+                orbX={orbX}
+                orbY={orbY}
+                screenWidth={screenWidth}
+                screenHeight={screenHeight}
+                onOrbPositionChange={(x, y) => {
+                  void AsyncStorage.setItem(ORB_POSITION_KEY, JSON.stringify({ x, y }));
+                }}
                 addressValue={addressDraft}
                 isEditing={isEditingAddress}
                 isLoading={isLoading}
@@ -1520,7 +1521,7 @@ const styles = StyleSheet.create({
   webView: { ...StyleSheet.absoluteFill, backgroundColor: '#FFFFFF' },
   pressed: { opacity: 0.68 },
   newTabGestureHost: { flex: 1 },
-  dockPill: { position: 'absolute', minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, borderRadius: 32, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E4E6E8', shadowColor: '#101820', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 18, elevation: 20, zIndex: 20 },
+  dockPill: { position: 'absolute', minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 8, borderRadius: 32, backgroundColor: '#FFFFFF', borderWidth: 0, shadowColor: '#101820', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.16, shadowRadius: 18, elevation: 20, zIndex: 20 },
   pillGrip: { width: 29, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: 'transparent' },
   pillTabs: { width: 46, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 23 },
   pillTabCount: { color: '#444A4F', fontSize: 11, fontWeight: '700' },

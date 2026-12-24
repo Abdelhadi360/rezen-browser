@@ -82,7 +82,7 @@ export function NewTabSearchSheet({
               intensity={72}
               tint={colorScheme === 'dark' ? 'dark' : 'light'}
               pointerEvents="none"
-              style={StyleSheet.absoluteFill}
+              style={[StyleSheet.absoluteFill, styles.sheetBlur]}
             />
           ) : null}
           <View style={[styles.searchField, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -126,6 +126,7 @@ export function NewTabSearchSheet({
 }
 
 const styles = StyleSheet.create({
+  sheetBlur: { top: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   searchField: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderRadius: 34, borderWidth: 1 },
   searchInput: { flex: 1, minWidth: 0, paddingVertical: 10, fontSize: 20, fontWeight: '400' },
 });

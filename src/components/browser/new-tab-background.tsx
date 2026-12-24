@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MeshGradientView } from '../../../modules/mesh-gradient/src';
 import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
+import { PressFeedback } from '../ui/press-feedback';
 import { AppThemeGrain } from './app-theme-grain';
 import { ColorPicker, type ColorPickerPosition } from './color-picker';
 
@@ -371,27 +372,32 @@ export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = 
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.palette}>
                 {SOLID_SWATCHES.map((color) => (
-                  <Button
-                    key={`solid-${color}`}
+                  <PressFeedback key={`solid-${color}`} borderRadius={19} scale={0.96}>
+                    {({ onPressIn, onPressOut }) => <Button
                     variant="ghost"
                     size="sm"
                     isIconOnly
                     accessibilityLabel={`Choose solid ${color}`}
                     accessibilityState={{ selected: backgroundMode === 'solid' && selectedBackgroundColor === color }}
                     onPress={() => { setBackgroundColor(color); setBackgroundMode('solid'); setMeshAnchors(null); }}
+                    onPressIn={onPressIn}
+                    onPressOut={onPressOut}
                     style={[styles.swatchRing, backgroundMode === 'solid' && selectedBackgroundColor === color && styles.swatchRingSelected]}>
                     <View style={[styles.swatch, { backgroundColor: color }]} />
-                  </Button>
+                    </Button>}
+                  </PressFeedback>
                 ))}
                 {MESH_SWATCHES.map((color) => (
-                  <Button
-                    key={`mesh-${color}`}
+                  <PressFeedback key={`mesh-${color}`} borderRadius={19} scale={0.96}>
+                    {({ onPressIn, onPressOut }) => <Button
                     variant="ghost"
                     size="sm"
                     isIconOnly
                     accessibilityLabel={`Choose mesh ${color}`}
                     accessibilityState={{ selected: backgroundMode === 'mesh' && selectedBackgroundColor === color }}
                     onPress={() => { setBackgroundColor(color); setBackgroundMode('mesh'); setMeshAnchors(null); }}
+                    onPressIn={onPressIn}
+                    onPressOut={onPressOut}
                     style={[styles.swatchRing, backgroundMode === 'mesh' && selectedBackgroundColor === color && styles.swatchRingSelected]}>
                     <View style={[styles.swatch, styles.meshSwatch]}>
                       <MeshGradientView
@@ -404,7 +410,8 @@ export function NewTabBackground({ motionStyle, blurTargetRef, backgroundOnly = 
                         smoothsColors
                       />
                     </View>
-                  </Button>
+                    </Button>}
+                  </PressFeedback>
                 ))}
               </ScrollView>
 

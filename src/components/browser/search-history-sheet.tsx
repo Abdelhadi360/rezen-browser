@@ -34,7 +34,7 @@ export function SearchHistorySheet({ isOpen, onOpenChange, blurTargetRef, urls, 
           snapPoints={['72%', '90%']}
           enableDynamicSizing={false}
           contentContainerClassName="h-full pt-4"
-          backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
+          backgroundClassName={useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
           {useBlur ? (
             <BlurView
               blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined}
@@ -42,7 +42,7 @@ export function SearchHistorySheet({ isOpen, onOpenChange, blurTargetRef, urls, 
               intensity={72}
               tint={colorScheme === 'dark' ? 'dark' : 'light'}
               pointerEvents="none"
-              style={StyleSheet.absoluteFill}
+              style={[StyleSheet.absoluteFill, styles.sheetBlur]}
             />
           ) : null}
           <View style={styles.content}>
@@ -140,6 +140,7 @@ function SearchHistoryRow({
 }
 
 const styles = StyleSheet.create({
+  sheetBlur: { top: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   content: { flex: 1, gap: 14 },
   header: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20 },
   title: { fontSize: 20, fontWeight: '700' },

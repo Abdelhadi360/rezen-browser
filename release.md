@@ -49,3 +49,7 @@
 - Moved the onboarding and default-browser actions into the About table in Settings, removed the separate Getting Started section, and grouped the status-bar switch with Appearance options.
 - Made the Recent Tabs search sheet open with an empty address field and open submitted searches in a new tab instead of changing the tab behind it.
 - Fixed Recent Tabs card stacking so z-order remains tied to tab position, with smooth left-card spacing that stays stable while scrolling.
+- Removed the Android monochrome launcher icon layer so themed-icon settings continue to show Rezen's regular app icon.
+- Prevented page overscroll pull at the top and bottom, refined light-mode address-bar contrast, and removed the address bar's outline.
+- Made the address-bar orb fully visible, draggable along screen edges, and persistent at its last position, with eased expansion and collapse.
+- Extended blur behind bottom-sheet grabbers and added eased press-and-dim feedback to selection controls and About actions while preserving row corner shapes.

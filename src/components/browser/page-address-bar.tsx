@@ -8,7 +8,8 @@ import { ChevronLeft, Copy, ExternalLink, Minus, Monitor, PanelsTopLeft, Plus, S
 import type { ComponentRef, RefObject } from 'react';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { runOnJS, SlideInRight, SlideOutRight, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { appThemeDetailColor, Colors, type ThemeColors } from '../../constants/theme';
 import { useSheetAppearance } from '../../hooks/sheet-appearance';
@@ -22,6 +23,11 @@ type PageAddressBarProps = {
   tab: BrowserTab;
   isCompact?: boolean;
   isOrb?: boolean;
+  orbX: SharedValue<number>;
+  orbY: SharedValue<number>;
+  screenWidth: number;
+  screenHeight: number;
+  onOrbPositionChange: (x: number, y: number) => void;
   addressValue: string;
   isEditing: boolean;
   isLoading: boolean;
@@ -59,6 +65,11 @@ export function PageAddressBar({
   tab,
   isCompact = false,
   isOrb = false,
+  orbX,
+  orbY,
+  screenWidth,
+  screenHeight,
+  onOrbPositionChange,
   addressValue,
   isEditing,
   isLoading,
@@ -98,16 +109,60 @@ export function PageAddressBar({
     text: appThemeDetailColor(baseColors.text, appThemeColor, colorScheme),
   };
   const useBlur = appearance === 'blur';
+  const dragStartX = useSharedValue(0);
+  const dragStartY = useSharedValue(0);
+
+  const orbGesture = Gesture.Pan()
+    .minDistance(8)
+    .onStart(() => {
+      // eslint-disable-next-line react-hooks/immutability
+      dragStartX.value = orbX.value;
+      // eslint-disable-next-line react-hooks/immutability
+      dragStartY.value = orbY.value;
+    })
+    .onUpdate((event) => {
+      // eslint-disable-next-line react-hooks/immutability
+      orbX.value = Math.max(0, Math.min(screenWidth - 46, dragStartX.value + event.translationX));
+      // eslint-disable-next-line react-hooks/immutability
+      orbY.value = Math.max(0, Math.min(screenHeight - 46, dragStartY.value + event.translationY));
+    })
+    .onEnd(() => {
+      const diameter = 46;
+      const edgeDistances = [
+        { edge: 'left', distance: orbX.value },
+        { edge: 'right', distance: screenWidth - diameter - orbX.value },
+        { edge: 'top', distance: orbY.value },
+        { edge: 'bottom', distance: screenHeight - diameter - orbY.value },
+      ];
+      const nearestEdge = edgeDistances.reduce((nearest, current) => current.distance < nearest.distance ? current : nearest).edge;
+      if (nearestEdge === 'left') {
+        // eslint-disable-next-line react-hooks/immutability
+        orbX.value = 0;
+      }
+      if (nearestEdge === 'right') {
+        orbX.value = screenWidth - diameter;
+      }
+      if (nearestEdge === 'top') {
+        // eslint-disable-next-line react-hooks/immutability
+        orbY.value = 0;
+      }
+      if (nearestEdge === 'bottom') {
+        orbY.value = screenHeight - diameter;
+      }
+      runOnJS(onOrbPositionChange)(orbX.value, orbY.value);
+    });
 
   if (isOrb) {
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Expand address bar"
-        onPress={onExpand}
-        style={styles.orbTrigger}>
-        <BrowserGlyph name="chevron-right" size={19} color={toolbarTextColor} />
-      </Pressable>
+      <GestureDetector gesture={orbGesture}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Expand address bar"
+          onPress={onExpand}
+          style={styles.orbTrigger}>
+          <BrowserGlyph name="chevron-right" size={17} color={toolbarTextColor} />
+        </Pressable>
+      </GestureDetector>
     );
   }
 
@@ -157,7 +212,7 @@ export function PageAddressBar({
         style={[styles.addressInput, { color: toolbarTextColor }]}
         accessibilityLabel="Website address"
       />
-      <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Open recent tabs" onPress={onOpenRecentTabs} style={[styles.recentTabsButton, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <Button variant="secondary" size="sm" isIconOnly accessibilityLabel="Open recent tabs" onPress={onOpenRecentTabs} style={[styles.recentTabsButton, { backgroundColor: colors.surface }]}>
         <AppThemeGrain amount={appGrainAmount} />
         <View pointerEvents="none" style={styles.addressTabStack}>
           {recentTabs.slice(0, 2).map((tab, index) => (
@@ -176,8 +231,8 @@ export function PageAddressBar({
         </BottomSheet.Trigger>
         <BottomSheet.Portal>
           <BottomSheet.Overlay variant="blur" blurViewProps={{ blurTarget: blurTargetRef, blurMethod: 'dimezisBlurViewSdk31Plus', intensity: 36, tint: colorScheme === 'dark' ? 'dark' : 'light' } as never} />
-          <BottomSheet.Content snapPoints={['82%']} enableDynamicSizing={false} contentContainerClassName="h-full px-5 pt-3" backgroundClassName={Platform.OS === 'android' && useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
-            {Platform.OS === 'android' && useBlur ? <BlurView blurTarget={blurTargetRef} blurMethod="dimezisBlurViewSdk31Plus" intensity={72} tint={colorScheme === 'dark' ? 'dark' : 'light'} pointerEvents="none" style={StyleSheet.absoluteFill} /> : null}
+          <BottomSheet.Content snapPoints={['82%']} enableDynamicSizing={false} contentContainerClassName="h-full px-5 pt-3" backgroundClassName={useBlur ? 'rounded-t-[28px] bg-transparent' : 'rounded-t-[28px]'}>
+            {useBlur ? <BlurView blurTarget={Platform.OS === 'android' ? blurTargetRef : undefined} blurMethod={Platform.OS === 'android' ? 'dimezisBlurViewSdk31Plus' : undefined} intensity={72} tint={colorScheme === 'dark' ? 'dark' : 'light'} pointerEvents="none" style={[StyleSheet.absoluteFill, styles.sheetBlur]} /> : null}
             <BrowserOverflowSheet
               addressValue={tab.url ?? ''}
               tabTitle={tab.title}
@@ -271,7 +326,7 @@ function BrowserOverflowSheet({
 }
 
 const styles = StyleSheet.create({
-  recentTabsButton: { width: 38, height: 38, minHeight: 38, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 19, borderWidth: 1, overflow: 'hidden', shadowOpacity: 0, elevation: 0 },
+  recentTabsButton: { width: 38, height: 38, minHeight: 38, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 19, borderWidth: 0, overflow: 'hidden', shadowOpacity: 0, elevation: 0 },
   addressTabStack: { width: 38, height: 42, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   addressTabPreview: { position: 'absolute', width: 24, height: 32, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderRadius: 7 },
   addressBackTab: { left: 5, top: 4, transform: [{ rotate: '9deg' }] },
@@ -283,7 +338,7 @@ const styles = StyleSheet.create({
   compactDomain: { flexShrink: 1, fontSize: 13, fontWeight: '600' },
   compactTrigger: { width: 40, height: '100%', alignItems: 'center', justifyContent: 'center' },
   compactPressed: { opacity: 0.62 },
-  orbTrigger: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 28 },
+  orbTrigger: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23 },
   addressInput: { flex: 1, paddingVertical: 8, color: '#292D31', fontSize: 13 },
   overflowTrigger: { width: 28, height: 36, alignItems: 'center', justifyContent: 'center' },
   sheetTitleBlock: { flex: 1, minWidth: 0 },
@@ -301,6 +356,7 @@ const styles = StyleSheet.create({
   backButton: { width: 40, height: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 20 },
   nestedTitle: { fontSize: 18, fontWeight: '700' },
   sheetContent: { flex: 1, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28, gap: 14 },
+  sheetBlur: { top: -36, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
   sheetHeader: { minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sheetTitle: { fontSize: 18, fontWeight: '700' },
   overflowActions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },

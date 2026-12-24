@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurTargetView } from 'expo-blur';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Button, Label, Radio, RadioGroup, Switch } from 'heroui-native';
+import { Button, Label, RadioGroup, Switch } from 'heroui-native';
 import { BookOpen, Check, ChevronLeft, Globe2, MessageCircle, RotateCcw } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from '../../app.json';
 import { isDefaultBrowser, requestDefaultBrowser } from '../../modules/default-browser/src';
 import { AppThemeGrain } from '../components/browser/app-theme-grain';
+import { PressFeedback } from '../components/ui/press-feedback';
 import { isSearchEngine, SEARCH_ENGINES, type SearchEngine } from '../constants/search-engines';
 import { AppThemeTint, Colors, resolveAppThemeTint, tintThemeColor } from '../constants/theme';
 import { useSheetAppearance, type SheetAppearance } from '../hooks/sheet-appearance';
@@ -93,9 +94,11 @@ export default function SettingsScreen() {
               {SEARCH_ENGINES.map((engine, index) => {
                 const selected = searchEngine === engine.name;
                 return (
-                  <RadioGroup.Item
-                    key={engine.name}
+                  <PressFeedback key={engine.name} borderStyle={rowCorners(index, SEARCH_ENGINES.length)}>
+                    {({ onPressIn, onPressOut }) => <RadioGroup.Item
                     value={engine.name}
+                    onPressIn={onPressIn}
+                    onPressOut={onPressOut}
                     style={[styles.option, rowCorners(index, SEARCH_ENGINES.length), { backgroundColor: selected ? colors.selectedSurface : colors.surface }]}>
                     <View style={styles.searchEngineOption}>
                       <View style={[styles.searchEngineIconTile, { backgroundColor: engine.iconBackground }]}>
@@ -109,8 +112,8 @@ export default function SettingsScreen() {
                       </View>
                       <Label>{engine.name}</Label>
                     </View>
-                    <Radio />
-                  </RadioGroup.Item>
+                    </RadioGroup.Item>}
+                  </PressFeedback>
                 );
               })}
             </RadioGroup>
@@ -125,13 +128,15 @@ export default function SettingsScreen() {
               }}
               style={styles.options}>
               {(['normal', 'blur'] as const).map((option, index) => (
-                <RadioGroup.Item
-                  key={option}
-                  value={option}
-                  style={[styles.option, rowCorners(index, 2), { backgroundColor: appearance === option ? colors.selectedSurface : colors.surface }]}>
-                  <Label>{option === 'normal' ? 'Normal' : 'Blur (Experimental)'}</Label>
-                  <Radio />
-                </RadioGroup.Item>
+                <PressFeedback key={option} borderStyle={rowCorners(index, 2)}>
+                  {({ onPressIn, onPressOut }) => <RadioGroup.Item
+                    value={option}
+                    onPressIn={onPressIn}
+                    onPressOut={onPressOut}
+                    style={[styles.option, rowCorners(index, 2), { backgroundColor: appearance === option ? colors.selectedSurface : colors.surface }]}>
+                    <Label>{option === 'normal' ? 'Normal' : 'Blur (Experimental)'}</Label>
+                  </RadioGroup.Item>}
+                </PressFeedback>
               ))}
             </RadioGroup>
           </View>
@@ -146,13 +151,15 @@ export default function SettingsScreen() {
                 }}
                 style={styles.optionGroup}>
                 {(['system', 'light', 'dark'] as const).map((mode, index) => (
-                  <RadioGroup.Item
-                    key={mode}
-                    value={mode}
-                    style={[styles.option, rowCorners(index, 4), { backgroundColor: themeMode === mode ? colors.selectedSurface : colors.surface }]}>
-                    <Label>{mode[0].toUpperCase() + mode.slice(1)}</Label>
-                    <Radio />
-                  </RadioGroup.Item>
+                  <PressFeedback key={mode} borderStyle={rowCorners(index, 4)}>
+                    {({ onPressIn, onPressOut }) => <RadioGroup.Item
+                      value={mode}
+                      onPressIn={onPressIn}
+                      onPressOut={onPressOut}
+                      style={[styles.option, rowCorners(index, 4), { backgroundColor: themeMode === mode ? colors.selectedSurface : colors.surface }]}>
+                      <Label>{mode[0].toUpperCase() + mode.slice(1)}</Label>
+                    </RadioGroup.Item>}
+                  </PressFeedback>
                 ))}
               </RadioGroup>
               <View style={[styles.statusBarOption, rowCorners(3, 4), { backgroundColor: colors.surface }]}>
@@ -173,39 +180,55 @@ export default function SettingsScreen() {
                 <Text style={[styles.aboutLabel, { color: colors.text }]}>Rezen Browser</Text>
                 <Text style={[styles.versionText, { color: colors.textSecondary }]}>Version {appConfig.expo.version}</Text>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => router.push('/onboarding' as never)}
-                style={[styles.aboutButton, rowCorners(1, aboutRowCount), { backgroundColor: colors.surface }]}>
-                <RotateCcw size={17} color={colors.textSecondary} />
-                <Text style={[styles.aboutActionLabel, { color: colors.text }]}>Show onboarding</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: isRequestingDefault }}
-                disabled={isRequestingDefault}
-                onPress={() => { void setDefaultBrowser(); }}
-                style={[styles.aboutButton, rowCorners(2, aboutRowCount), { backgroundColor: colors.surface }]}>
-                {defaultBrowserMessage.startsWith('Rezen is now') || defaultBrowserMessage.startsWith('Rezen is already')
-                  ? <Check size={17} color={colors.textSecondary} />
-                  : <Globe2 size={17} color={colors.textSecondary} />}
-                <Text style={[styles.aboutActionLabel, { color: colors.text }]}>{isRequestingDefault ? 'Opening browser chooser...' : 'Set Rezen as default browser'}</Text>
-              </Pressable>
+              <PressFeedback borderStyle={rowCorners(1, aboutRowCount)}>
+                {({ onPressIn, onPressOut }) => <Pressable
+                  accessibilityRole="button"
+                  onPressIn={onPressIn}
+                  onPressOut={onPressOut}
+                  onPress={() => router.push('/onboarding' as never)}
+                  style={[styles.aboutButton, rowCorners(1, aboutRowCount), { backgroundColor: colors.surface }]}>
+                  <RotateCcw size={17} color={colors.textSecondary} />
+                  <Text style={[styles.aboutActionLabel, { color: colors.text }]}>Show onboarding</Text>
+                </Pressable>}
+              </PressFeedback>
+              <PressFeedback borderStyle={rowCorners(2, aboutRowCount)}>
+                {({ onPressIn, onPressOut }) => <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: isRequestingDefault }}
+                  disabled={isRequestingDefault}
+                  onPressIn={onPressIn}
+                  onPressOut={onPressOut}
+                  onPress={() => { void setDefaultBrowser(); }}
+                  style={[styles.aboutButton, rowCorners(2, aboutRowCount), { backgroundColor: colors.surface }]}>
+                  {defaultBrowserMessage.startsWith('Rezen is now') || defaultBrowserMessage.startsWith('Rezen is already')
+                    ? <Check size={17} color={colors.textSecondary} />
+                    : <Globe2 size={17} color={colors.textSecondary} />}
+                  <Text style={[styles.aboutActionLabel, { color: colors.text }]}>{isRequestingDefault ? 'Opening browser chooser...' : 'Set Rezen as default browser'}</Text>
+                </Pressable>}
+              </PressFeedback>
               {defaultBrowserMessage ? <Text accessibilityLiveRegion="polite" style={[styles.aboutMessage, rowCorners(3, aboutRowCount), { color: colors.textSecondary, backgroundColor: colors.surface }]}>{defaultBrowserMessage}</Text> : null}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/blob/main/README.md`); }}
-                style={[styles.aboutButton, rowCorners(defaultBrowserMessage ? 4 : 3, aboutRowCount), { backgroundColor: colors.surface }]}>
-                <BookOpen size={17} color={colors.textSecondary} />
-                <Text style={[styles.aboutActionLabel, { color: colors.text }]}>About Rezen</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/issues/new`); }}
-                style={[styles.aboutButton, rowCorners(aboutRowCount - 1, aboutRowCount), { backgroundColor: colors.surface }]}>
-                <MessageCircle size={17} color={colors.textSecondary} />
-                <Text style={[styles.aboutActionLabel, { color: colors.text }]}>Send feedback</Text>
-              </Pressable>
+              <PressFeedback borderStyle={rowCorners(defaultBrowserMessage ? 4 : 3, aboutRowCount)}>
+                {({ onPressIn, onPressOut }) => <Pressable
+                  accessibilityRole="button"
+                  onPressIn={onPressIn}
+                  onPressOut={onPressOut}
+                  onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/blob/main/README.md`); }}
+                  style={[styles.aboutButton, rowCorners(defaultBrowserMessage ? 4 : 3, aboutRowCount), { backgroundColor: colors.surface }]}>
+                  <BookOpen size={17} color={colors.textSecondary} />
+                  <Text style={[styles.aboutActionLabel, { color: colors.text }]}>About Rezen</Text>
+                </Pressable>}
+              </PressFeedback>
+              <PressFeedback borderStyle={rowCorners(aboutRowCount - 1, aboutRowCount)}>
+                {({ onPressIn, onPressOut }) => <Pressable
+                  accessibilityRole="button"
+                  onPressIn={onPressIn}
+                  onPressOut={onPressOut}
+                  onPress={() => { void Linking.openURL(`${REPOSITORY_URL}/issues/new`); }}
+                  style={[styles.aboutButton, rowCorners(aboutRowCount - 1, aboutRowCount), { backgroundColor: colors.surface }]}>
+                  <MessageCircle size={17} color={colors.textSecondary} />
+                  <Text style={[styles.aboutActionLabel, { color: colors.text }]}>Send feedback</Text>
+                </Pressable>}
+              </PressFeedback>
             </View>
           </View>
         </ScrollView>
