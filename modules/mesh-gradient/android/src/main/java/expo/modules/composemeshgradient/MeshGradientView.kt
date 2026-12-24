@@ -52,9 +52,9 @@ class MeshGradientView(context: Context, appContext: AppContext) :
     val subdivisions = if (smoothsColors) 16 else 1
     val meshRows = if (rows >= 2) (rows - 1) * subdivisions + 1 else 0
     val meshColumns = if (columns >= 2) (columns - 1) * subdivisions + 1 else 0
-    val geometry = remember(rows, columns, points, subdivisions) {
+    val geometry: Pair<List<Offset>, List<Int>> = remember(rows, columns, points, subdivisions) {
       if (rows < 2 || columns < 2) {
-        Pair(emptyList(), emptyList())
+        Pair(emptyList<Offset>(), emptyList<Int>())
       } else {
         val positions = ArrayList<Offset>(meshRows * meshColumns)
         val indices = ArrayList<Int>((meshRows - 1) * (meshColumns - 1) * 6)
@@ -111,7 +111,7 @@ class MeshGradientView(context: Context, appContext: AppContext) :
           }
         }
 
-        Pair(positions, indices)
+        Pair<List<Offset>, List<Int>>(positions, indices)
       }
     }
 
